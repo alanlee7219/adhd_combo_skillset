@@ -1,6 +1,6 @@
 # Commander Loop — Pilot Draft
 
-Drafted 2026-12-16 at Alan's approval, modelled on Lauren Tan's Grok Bot workflow (bot as manager, trust pyramid, verification first) adapted to Alan's commander/verifier setup. Revised the same day for portability and model selection (`CHANGELOG.md`). **Draft only — not installed anywhere yet.**
+Drafted 2026-12-16 at Alan's approval, modelled on Lauren Tan's Grok Bot workflow (bot as manager, trust pyramid, verification first) adapted to Alan's commander/verifier setup. Revised the same day for portability and model selection (`CHANGELOG.md`). **Installed 2026-12-16** (Muse, all 9 OpenMausBot bots, this repo); pilot metrics still running.
 
 ## Contents
 
@@ -16,7 +16,7 @@ Each skill folder is self-contained: copy the folder and the files its `SKILL.md
 
 ## Install
 
-For after the decision gate. Nothing below has been run.
+Muse, OpenMausBot, and GitHub rows were run on 2026-12-16; other tools on demand.
 
 | Tool | Loads | Where it goes |
 |---|---|---|
