@@ -1,0 +1,5 @@
+name: verifier-gate
+title: Verifier Gate
+description: "Judge finished work by evidence — independent read-only review, PASS/FAIL verdict, blockers classified functional vs consistency vs detail, waivers recorded. Use when reviewing a PR, a worker's deliverable, or any claim that something is done. Skip when the author is reviewing their own draft for style."
+category: "Work and knowledge"
+include_in_prompt: false

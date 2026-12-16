@@ -1,0 +1,5 @@
+name: correction-to-structure
+title: Correction to Structure
+description: "Turn a repeated correction into structure — land every recurring fix at the strongest layer that can hold it, architecture first, human review last. Use when Alan corrects the same thing twice, a verifier keeps finding the same class of error, or a manual cleanup repeats. Skip for one-off mistakes with no pattern."
+category: "Work and knowledge"
+include_in_prompt: false

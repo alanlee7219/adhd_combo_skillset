@@ -1,6 +1,8 @@
 ---
 name: commander-loop
 description: Orchestrate multi-agent work as a loop — bundles dynamic Artificial Analysis model selection, verifier-gate, and correction-to-structure in every run; blast-radius tiers, job packets, a verifier round cap, stall escalation. Use when a task spans agents or sessions, opens a PR, changes behaviour, outlasts one sitting, or needs a model chosen for a role. Skip for quick questions and single-file edits.
+argument-hint: "[task to run through the loop]"
+user-invocable: true
 ---
 
 # Commander Loop
