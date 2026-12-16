@@ -1,7 +1,7 @@
 <!-- commander-loop:start · digest of the commander-loop skill pack · synced 2026-12-16 · the skills are the source: change them first -->
 # Commander loop
 
-Run this loop when a task spans agents or sessions, opens a PR, changes behaviour, or runs longer than one sitting. Quick questions and single-file edits skip it. Where the skills `commander-loop`, `verifier-gate`, and `correction-to-structure` are installed, they carry the detail; this digest carries the rules.
+Run this loop when a task spans agents or sessions, opens a PR, changes behaviour, or runs longer than one sitting. Quick questions and single-file edits skip it. Invoking `commander-loop` automatically involves auto model selection (Artificial Analysis procedure), `verifier-gate` on every run, and the `correction-to-structure` check at every close — none needs a separate request. Where the skills are installed, they carry the detail; this digest carries the rules.
 
 - **Roles.** Alan decides merges, money, and anything irreversible. The orchestrator manages — intake, dispatch, tracking, reporting — and reports results, not process noise. The commander gives judgement and meta-review. A worker executes one job packet in its own branch. A verifier who did not write the work judges it, read-only.
 - **Blast radius first.**
