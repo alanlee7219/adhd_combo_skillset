@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-19 — work-order rules from Peter Steinberger's codex-first / autoreview
+
+Alan approved merging four rules (via @0xCodila's GPT-6.3 Astra team prompt, sourced from steipete/agent-scripts `codex-first` and openclaw/agent-skills `autoreview`, MIT): fresh worker session per work order; escape hatch on every hard prohibition, stop-report = success; multi-PR series skeleton with landed-PR precedent and explicit "do not start PR N+1"; verifier declines unlikely recoverable findings with a one-line reason, no rerun for a nicer verdict. Landed in `commander-loop/SKILL.md` (Packet, Dispatch, Guardrails), `commander-loop/job-packet.md`, `verifier-gate/SKILL.md`, and the `AGENTS.md` digest.
+
 ## 2026-12-16 — portability and model selection
 
 Fine-tune against `brief.md`, edited in place by Devin (the session reports its model as Claude Fable 5.2 Max). Nothing was installed, pushed, or published. Dates are Hong Kong time.

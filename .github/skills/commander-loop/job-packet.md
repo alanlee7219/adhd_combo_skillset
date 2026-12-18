@@ -15,5 +15,6 @@
   - [ ] <tests/CI output>
   - [ ] <functional drive / screenshot where visual>
 - **Stop conditions:** <stall ~10 min → escalation bundle; round budget spent → meta-review; red-tier step → Alan's approval first>
-- **Out of scope:** <explicitly not this packet>
+- **Escape hatches:** <per hard prohibition: if gate X fails after honest attempts, STOP and report exact numbers/diagnosis — a stop-report is a successful run, never work around the gate>
+- **Out of scope:** <explicitly not this packet; in a multi-PR series end with: "Do exactly this; do not start PR N+1">
 - **Budget note:** <subscription/quota considerations>
