@@ -3,7 +3,7 @@
 - **Packet / PR:** <link>
 - **Verifier:** <named agent + model, with its evidence — or "model unverified">
 - **Round:** <n> · **Blocker trend:** <e.g. 17 → 15 → 3>
-- **Verdict:** PASS / FAIL / FIX-FIRST
+- **Verdict:** PASS / FAIL / FIX-FIRST · **Verdict SHA:** <commit this verdict covers — any later push voids a PASS, re-verify diff-only>
 
 ## Evidence checked
 - [ ] done_when item by item, with proof (output, screenshot, source opened)

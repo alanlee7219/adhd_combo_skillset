@@ -1,1 +1,1 @@
-date,task,tier,worker,verifier,rounds,blockers_r1,blockers_r2,blockers_r3,functional,consistency,detail_waived,wall_minutes,alan_interventions,escapes,notes
+date,task,tier,lane,worker,verifier,production_lines,rounds,first_pass_pass,blockers_r1,blockers_r2,blockers_r3,functional,consistency,detail_waived,ci_failures,wait_ci_min,wait_quota_min,wait_human_min,wait_commander_min,quota,wall_minutes,human_minutes,alan_interventions,escape_14d,rule_promotions,notes

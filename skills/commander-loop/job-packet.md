@@ -4,6 +4,10 @@
 - **Type:** bug / feature / research / ops / content
 - **Blast radius:** green / yellow / red — <why>
 - **Goal:** <decision or artifact this unlocks>
+- **Lane:** <single owning folder/system — never cross-edit another lane; cross-lane work = split the packet or a commander message to that lane's owner>
+- **Size budget:** target ≤150 production lines; >300 = hard split or commander pre-approval recorded here (tests/docs/generated excluded from the count, but stated)
+- **Proof:** <artifact the verifier will see: screenshot / fixture-replay diff / dry-run log>
+- **Spec authority:** packet / code / source — <which wins on disagreement, so nobody worships a stale spec>
 - **Context pointers:** <files, PRs, posts, prior decisions — links, not copies>
 - **Worker:** <named agent> · **Model:** <name + effort> · **Workspace/branch:** <where>
 - **Verifier:** <named agent, not the worker> · **Model:** <name + effort>
