@@ -1,0 +1,5 @@
+# Close
+
+Prevent stale release. Sweep consistency before merge/publish, fix or record waivers. Run a script on the final candidate checking proof, current verdict, CI green on that SHA, lane, size, unexpired exceptions and tier. Green auto-merge only where already permitted within budget. Yellow requires PASS and Alan notified with evidence unless covered by a standing rule. Red requires PASS and Alan's explicit approval each time. Respect all reserved decisions. Escalate anomalies. No release on unknown checks.
+
+Report outcome, evidence, tier, rounds, actual model proof, waivers and correction result. Reuse private metrics.csv. Track tier, lane, lines, rounds, first PASS, CI failures, waits by CI/quota/human/commander, quota and spend by pool, human time, 14-day escapes and promotions. Add route, bytes loaded, event deliveries, worker runs, duplicates and evidenced pivots to detect wasted work. Count retries, aggregate children once. Missing is unknown. Keep the ten-packet baseline, human and escape checks and >20% CI-wait regression stop.

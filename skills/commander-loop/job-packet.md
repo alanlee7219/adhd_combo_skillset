@@ -1,24 +1,10 @@
-# Job Packet
+# Packet
 
-- **Task:** <one clear job>
-- **Type:** bug / feature / research / ops / content
-- **Blast radius:** green / yellow / red — <why>
-- **Goal:** <decision or artifact this unlocks>
-- **Lane:** <single owning folder/system — never cross-edit another lane; cross-lane work = split the packet or a commander message to that lane's owner>
-- **Size budget:** target ≤150 production lines; >300 = hard split or commander pre-approval recorded here (tests/docs/generated excluded from the count, but stated)
-- **Proof:** <artifact the verifier will see: screenshot / fixture-replay diff / dry-run log>
-- **Spec authority:** packet / code / source — <which wins on disagreement, so nobody worships a stale spec>
-- **Context pointers:** <files, PRs, posts, prior decisions — links, not copies>
-- **Worker:** <named agent> · **Model:** <name + effort> · **Workspace/branch:** <where>
-- **Verifier:** <named agent, not the worker> · **Model:** <name + effort>
-- **Commander / meta-review:** <named agent> · **Model:** <name + effort>
-- **Model data:** Artificial Analysis as of <YYYY-MM-DD> — <fresh snapshot / live read / STALE: why>
-- **Fallback chain:** <per role: next model → next>
-- **done_when (checkable evidence):**
-  - [ ] <observable result + how it will be shown>
-  - [ ] <tests/CI output>
-  - [ ] <functional drive / screenshot where visual>
-- **Stop conditions:** <stall ~10 min → escalation bundle; round budget spent → meta-review; red-tier step → Alan's approval first>
-- **Escape hatches:** <per hard prohibition: if gate X fails after honest attempts, STOP and report exact numbers/diagnosis — a stop-report is a successful run, never work around the gate>
-- **Out of scope:** <explicitly not this packet; in a multi-PR series end with: "Do exactly this; do not start PR N+1">
-- **Budget note:** <subscription/quota considerations>
+Fill before work. One parent budget across children prevents cost resets. References replace copied history.
+
+- ID/revision, task/type, goal, risk + reason, topology + avoided work. Peer events 0 unless explicitly enabled. Link private log/ledger only when used.
+- Authority if sources disagree, applicable ruling IDs@revision or checked none, inputs@digest, base, checks, context refs. Use the owning project's current rules to catch stale assumptions.
+- Lane, writer or read-only command@digest, workspace. Target ≤150 production lines, >300 split or record prior commander approval. State tests/docs/generated separately. Split writes by owner.
+- Named worker/verifier/commander where used, effort, availability, data date, fallback, quota/time, proof of actual model. For machine-only roles record command instead to avoid needless calls.
+- done_when → observable proof per item. Stops, out of scope, approval evidence. Every prohibition gets an exit. STOP with exact failure rather than bypassing a gate.
+- Series only — cite prior landed patterns, carry forward traps, stop before next PR.
