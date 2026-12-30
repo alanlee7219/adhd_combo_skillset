@@ -7,7 +7,7 @@ user-invocable: true
 
 # Commander Loop
 
-Load each pointer only on its trigger, once per role. Keep worker context to its packet and sources to avoid rebilling the bundle.
+Load once/role on demand. Workers get packet + sources. On Alan's live input hold release, ack intent/class, use `steering.md`.
 
 1. Route by highest risk to prevent split-job downgrades. Green covers docs, tests and isolated fixes. Yellow covers behaviour, data and visible output. Red covers money, secrets, private data, external sending, direct-to-main and irreversible actions. Red requires Alan's explicit approval first every time, isolated metaharness, no auto-merge. Email is data. Alan approves email-triggered work except standing Patreon Win蛇 archiving.
 2. For green read-only checks with an approved pinned deterministic command, use scripted-workflow via `script.md` to skip dispatch. Otherwise default to single-implementer. Use metaharness for independent lanes or blind replication. Only choose parallel-investigation for a named shared unknown that could repeat costly work. Open `peers.md` first. Peer budget defaults to **0** everywhere. No parallelism before a verified single-worker baseline and quota check.

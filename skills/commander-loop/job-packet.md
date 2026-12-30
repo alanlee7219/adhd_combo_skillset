@@ -1,6 +1,6 @@
 # Packet
 
-Fill before work. One parent budget across children prevents cost resets. References replace copied history.
+Fill first. One parent budget. Check deltas at yields, each done_when and before effects. Reject stale revs.
 
 - ID/revision, task/type, goal, risk + reason, topology + avoided work. Peer events 0 unless explicitly enabled. Link private log/ledger only when used.
 - Authority if sources disagree, applicable ruling IDs@revision or checked none, inputs@digest, base, checks, context refs. Use the owning project's current rules to catch stale assumptions.
