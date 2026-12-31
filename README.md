@@ -1,6 +1,6 @@
 # adhd_combo_skillset
 
-A personal, batteries-included **skill library for AI coding agents** — 52 skills in one repo, built around an always-on core that changes *how* the agent replies and writes code in every session.
+A personal, batteries-included **skill library for AI coding agents** — 55 skills in one repo, built around an always-on core that changes *how* the agent replies and writes code in every session.
 
 It started as one thing: a Claude Code plugin that keeps **i-have-adhd + caveman + ponytail** switched on at all times. It has since grown into the single source of truth for every skill its owner actually uses — the original combo, Matt Pocock's engineering workflow set, and a handful of hand-picked standalone skills — all vendored here so they can be installed, copied and kept in sync across Claude Code, Muse, OpenMausBot bots and other agents that read `SKILL.md` files.
 
@@ -18,13 +18,13 @@ It started as one thing: a Claude Code plugin that keeps **i-have-adhd + caveman
 | Three style skills would fight each other | **adhd-combo** is the referee: one clash rule set, i-have-adhd wins on reply shape |
 | "Vibe coding" falls apart on real projects | The **Matt Pocock set** adds the missing engineering loop: spec, tickets, TDD, code review, domain modelling, triage, handoffs |
 | Skills scattered across a dozen upstream repos | **One repo, vendored copies, pinned provenance** — clone it and you have the whole working set, offline, versioned |
-| Same setup repeated on every machine / bot | Copy a skill folder, install the plugin, or run `scripts/add-to-repo.py` — the same 52 skills everywhere |
+| Same setup repeated on every machine / bot | Copy a skill folder, install the plugin, or run `scripts/add-to-repo.py` — the same 55 skills everywhere |
 
 Nothing here phones home. The hooks are POSIX `sh`, there is no Node.js dependency for the core plugin, and every skill is plain Markdown you can read before you trust it.
 
 ---
 
-## What's inside — all 52 skills
+## What's inside — all 55 skills
 
 ### 1. The always-on core (4)
 
@@ -123,6 +123,23 @@ Official Agent Skills from Obsidian (2026-11-25), MIT. Teach agents to work with
 | **defuddle** | Extract clean Markdown from web pages with the Defuddle CLI | [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) |
 | **knap** | Render Markdown templates from JSON/CSV data with the Knap CLI | [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) |
 
+
+### 6. Commander loop pack (3) — multi-agent orchestration
+
+For work too big for one sitting: a long task runs as a loop with a dispatcher, fresh workers per order, and a cold verifier — and the owner can steer it live with comments instead of interrupting the session. Current version: **Lean 2.1.1 Live Steering** (core `SKILL.md` 5,687 B; side files load only on their trigger).
+
+![Commander Loop — Lean 2.1.1 Live Steering](docs/assets/commander-loop.svg)
+
+*Reading the diagram: a task is tiered (green / yellow / red) and routed to the cheapest topology that fits — scripted check, single implementer, metaharness, or parallel investigation. The job packet (revision, `done_when`, budget, standing rulings by ID) is the contract; models are picked from a dated Artificial Analysis ranking with the actual selector verified before dispatch. A live comment holds release, gets an ack + classification in the first reply, and a minor steer lands as a packet delta in place — no restart, no reload. Scope or red-tier changes stop affected work for the owner's explicit approval. Results pass a cold, evidence-only verifier (max 3 rounds) and a close gate before release.*
+
+| Skill | What it does |
+|---|---|
+| **commander-loop** | The loop itself: blast-radius tiers, topology routing, job packets, dynamic model selection, live steering, stall escalation. Bundles the two below in every run |
+| **verifier-gate** | Independent read-only review of finished work: PASS / FAIL on evidence, blockers classified, waivers recorded |
+| **correction-to-structure** | Turns a repeated correction into structure at the strongest layer that can hold it, so the same fix is never asked for twice |
+
+Peer findings between parallel investigators are **off by default (budget 0)** and only open for a named coupled unknown that could repeat costly work. Invoke with `/commander-loop <task>` or just say "use commander-loop"; it is trigger-only, never always-on, so quick questions pay nothing.
+
 ---
 
 ## Install & use
@@ -182,14 +199,14 @@ Every skill is a self-contained folder under `skills/<name>/` with a `SKILL.md` 
 
 - `hooks/hooks.json` runs `hooks/inject.sh` on SessionStart (startup, resume, clear, compact). One hook per skill keeps each output under Claude Code's 10,000-character limit per hook.
 - Subagents get caveman and ponytail through SubagentStart.
-- Only the core is forced on. Everything else is invoked or triggered on demand, so the 52-skill library costs no context until you use it.
+- Only the core is forced on. Everything else is invoked or triggered on demand, so the 55-skill library costs no context until you use it.
 - `sh tests/test-hooks.sh` checks every hook output. `python3 tests/test_add_to_repo.py` checks the repo copy script.
 
 ## Repository layout
 
 ```
 .claude-plugin/   marketplace.json + plugin.json (name: adhd-combo, v1.1.0)
-skills/           all 52 skills, one folder each, SKILL.md at the root
+skills/           all 55 skills, one folder each, SKILL.md at the root
 hooks/            SessionStart / SubagentStart injection for the always-on core
 scripts/          add-to-repo.py (cloud sessions) + install-skills.sh/.ps1 (Copilot / Agent Skills installer)
 copilot/          copilot-instructions.snippet.md — the always-on core as a Copilot instructions block
@@ -233,10 +250,11 @@ Exact commits and license texts for the original three: [NOTICE.md](NOTICE.md) a
 
 ## 中文快速說明
 
-呢個 repo 係一套個人 AI agent 技能庫，共 **52 個 skills**，核心係常開組合：
+呢個 repo 係一套個人 AI agent 技能庫，共 **55 個 skills**，核心係常開組合：
 
 1. **常開核心**：每個 session 自動開 i-have-adhd（回覆結構：下一步行先）、caveman（措辭精簡）、ponytail（最小而完整嘅 code 改動）；三者衝突時跟 i-have-adhd。用 `normal mode` 全部關，`/adhd-combo` 全部重開。
 2. **工程流程（Matt Pocock 27 個）**：`ask-matt` 做路由器；`wayfinder`／`grilling` 規劃 → `to-spec` → `to-tickets` → `implement`／`tdd` → `code-review` → `pr` → `handoff`。
 3. **獨立精選**：karpathy-guidelines（防 LLM 常見 coding 錯誤）、archify（架構圖 HTML）、security-audit（安全審計）、browser-use-fastlane（公開網頁快速自動化）、markitdown（文件轉 Markdown）、skill-inspector（新 skill 安裝前安全掃描，預設開啟）、muse-staff（本地 SQLite 工作台帳：跨 session 記 decisions／deadlines／handoffs＋每日簡報）、Obsidian 官方 7 個（筆記／Bases／Canvas／CLI／Headless／網頁轉 Markdown／模板生成）。
+4. **commander-loop pack（3 個）**：長任務多 agent 編排——分級路由、job packet、按 Artificial Analysis 排名揀模型、冷驗證把關；中途 comment 即時 ack 分類，minor steer 用 packet delta 原地修訂，唔使中斷 session 重載。圖見上面第 6 節。
 
 安裝：Claude Code 分兩次輸入上面 Option A 兩行指令，再開新 session；雲端 session 用 `scripts/add-to-repo.py` 複製入 repo 嘅 `.claude/`；其他 agent 直接抄 `skills/<name>/` 資料夾即可。
