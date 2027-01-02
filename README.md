@@ -1,6 +1,6 @@
 # adhd_combo_skillset
 
-A personal, batteries-included **skill library for AI coding agents** — 55 skills in one repo, built around an always-on core that changes *how* the agent replies and writes code in every session.
+A personal, batteries-included **skill library for AI coding agents** — 56 skills in one repo, built around an always-on core that changes *how* the agent replies and writes code in every session.
 
 It started as one thing: a Claude Code plugin that keeps **i-have-adhd + caveman + ponytail** switched on at all times. It has since grown into the single source of truth for every skill its owner actually uses — the original combo, Matt Pocock's engineering workflow set, and a handful of hand-picked standalone skills — all vendored here so they can be installed, copied and kept in sync across Claude Code, Muse, OpenMausBot bots and other agents that read `SKILL.md` files.
 
@@ -18,13 +18,13 @@ It started as one thing: a Claude Code plugin that keeps **i-have-adhd + caveman
 | Three style skills would fight each other | **adhd-combo** is the referee: one clash rule set, i-have-adhd wins on reply shape |
 | "Vibe coding" falls apart on real projects | The **Matt Pocock set** adds the missing engineering loop: spec, tickets, TDD, code review, domain modelling, triage, handoffs |
 | Skills scattered across a dozen upstream repos | **One repo, vendored copies, pinned provenance** — clone it and you have the whole working set, offline, versioned |
-| Same setup repeated on every machine / bot | Copy a skill folder, install the plugin, or run `scripts/add-to-repo.py` — the same 55 skills everywhere |
+| Same setup repeated on every machine / bot | Copy a skill folder, install the plugin, or run `scripts/add-to-repo.py` — the same 56 skills everywhere |
 
 Nothing here phones home. The hooks are POSIX `sh`, there is no Node.js dependency for the core plugin, and every skill is plain Markdown you can read before you trust it.
 
 ---
 
-## What's inside — all 55 skills
+## What's inside — all 56 skills
 
 ### 1. The always-on core (4)
 
@@ -97,10 +97,11 @@ A complete loop for taking real work from idea to shipped, reviewed code. Start 
 
 **A typical flow:** `wayfinder` / `grilling` → `to-spec` → `to-tickets` → `implement` (+ `tdd`) → `code-review` → `pr` → `handoff` / `retro`. The always-on core shapes every reply throughout.
 
-### 4. Standalone additions (7)
+### 4. Standalone additions (8)
 
 | Skill | What it does | Source |
 |---|---|---|
+| **progress** | Type `/progress` for verified work, remaining tasks and an ETA. Optional personal Windows timer for Copilot sessions. | [Setup and limits](INSTALL_COPILOT.md) |
 | **karpathy-guidelines** | Behavioural guardrails against common LLM coding mistakes: no overcomplication, surgical changes, surface assumptions, verifiable success criteria | [multica-ai/andrej-karpathy-skills](https://github.com/multica-ai/andrej-karpathy-skills) |
 | **archify** | Validated architecture / workflow / sequence / data-flow / lifecycle / ERD / class / tree / timeline diagrams as explorable standalone HTML, with dark/light themes, motion and SVG/WebM export | [tt-a1i/archify](https://github.com/tt-a1i/archify) |
 | **security-audit** | Security guidance and vulnerability review for codebases, APIs, services, CLIs and daemons — recon, attack classes, cloud/deployment, supply chain, with coverage-ledger and findings validators | [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) |
@@ -177,7 +178,7 @@ Then commit the repo's `.claude/` and push.
 
 ### Option B2 — GitHub Copilot, offline / company-restricted (ZIP install)
 
-If Copilot cannot reach github.com, download this repo as a ZIP, extract it, and follow **[INSTALL_COPILOT.md](INSTALL_COPILOT.md)**. The default install is **personal scope (`~/.copilot/skills`)**, so in VS Code (1.109+, latest recommended) the skills apply to **all workspaces**, not just one project; `scripts/verify-install.sh` / `.ps1` run the full post-install check. It includes a paste-ready prompt for Copilot itself, plus installer scripts (`scripts/install-skills.sh` / `scripts/install-skills.ps1`) that **check first**: missing skills are added, outdated skills are updated to the repo version (old copy backed up), identical skills are skipped, and skills you already have from elsewhere are never touched. The core-instructions snippet for Copilot lives in `copilot/copilot-instructions.snippet.md`.
+Open the local checkout or an approved offline ZIP and follow [INSTALL_COPILOT.md](INSTALL_COPILOT.md). Section 1 has a prompt for VS Code Copilot. Both installers copy 56 skills into `~/.copilot/skills` by default. The PowerShell installer can also add personal hooks with `-WithProgressPulse`. They report the last checkpoint in a local log and attempt a Windows notification every five minutes of active work. The timer is opt-in. Use `/progress` for an immediate chat summary even without hooks.
 
 ### Option C — Pick individual skills (any agent)
 
@@ -199,14 +200,14 @@ Every skill is a self-contained folder under `skills/<name>/` with a `SKILL.md` 
 
 - `hooks/hooks.json` runs `hooks/inject.sh` on SessionStart (startup, resume, clear, compact). One hook per skill keeps each output under Claude Code's 10,000-character limit per hook.
 - Subagents get caveman and ponytail through SubagentStart.
-- Only the core is forced on. Everything else is invoked or triggered on demand, so the 55-skill library costs no context until you use it.
+- Only the core is forced on. Everything else is invoked or triggered on demand, so the 56-skill library costs no context until you use it.
 - `sh tests/test-hooks.sh` checks every hook output. `python3 tests/test_add_to_repo.py` checks the repo copy script.
 
 ## Repository layout
 
 ```
 .claude-plugin/   marketplace.json + plugin.json (name: adhd-combo, v1.1.0)
-skills/           all 55 skills, one folder each, SKILL.md at the root
+skills/           all 56 skills, one folder each, SKILL.md at the root
 hooks/            SessionStart / SubagentStart injection for the always-on core
 scripts/          add-to-repo.py (cloud sessions) + install-skills.sh/.ps1 (Copilot / Agent Skills installer)
 copilot/          copilot-instructions.snippet.md — the always-on core as a Copilot instructions block
@@ -250,7 +251,7 @@ Exact commits and license texts for the original three: [NOTICE.md](NOTICE.md) a
 
 ## 中文快速說明
 
-呢個 repo 係一套個人 AI agent 技能庫，共 **55 個 skills**，核心係常開組合：
+呢個 repo 係一套個人 AI agent 技能庫，共 **56 個 skills**，核心係常開組合：
 
 1. **常開核心**：每個 session 自動開 i-have-adhd（回覆結構：下一步行先）、caveman（措辭精簡）、ponytail（最小而完整嘅 code 改動）；三者衝突時跟 i-have-adhd。用 `normal mode` 全部關，`/adhd-combo` 全部重開。
 2. **工程流程（Matt Pocock 27 個）**：`ask-matt` 做路由器；`wayfinder`／`grilling` 規劃 → `to-spec` → `to-tickets` → `implement`／`tdd` → `code-review` → `pr` → `handoff`。
