@@ -5,15 +5,16 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DiagnosticError, fail, receipt } from '../core/index.mjs';
-import { assertDriftPin, captureDriftTree, driftRepository } from '../lib/drift-capture.mjs';
+import { assertDriftPin, captureDriftTree, driftRepository, skippedDriftDirectory } from '../lib/drift-capture.mjs';
 import { driftReportMaxBytes, readDriftInput } from '../lib/drift-input.mjs';
 import { validateDriftFollowup } from '../lib/drift-verification.mjs';
 import { driftDigest } from '../lib/architecture-drift.mjs';
+import { analysisLocale } from '../overlay/i18n.mjs';
 import { containedBy } from '../../../renderers/shared/path-semantics.mjs';
 import { resolveNativeOutputDirectory } from '../../../renderers/shared/output-path.mjs';
 import { createOwnedTempDirectory } from '../../../renderers/shared/owned-temp-directory.mjs';
 
-const usage = 'Usage: archify code-analysis drift <git-repo> --base <full-sha> --head <full-sha> --ir <architecture.json> --out <new-directory> [--map file] [--config file] [--from-report <original-drift.json>] [--locale en|zh-CN] [--json]';
+const usage = 'Usage: archify code-analysis drift <git-repo> --base <full-sha> --head <full-sha> --ir <architecture.json> --out <new-directory> [--map file] [--config file] [--from-report <original-drift.json>] [--locale en|zh-CN|zh-TW] [--json]';
 const allowed = new Set(['--base', '--head', '--ir', '--out', '--map', '--config', '--locale', '--from-report']);
 const archify = fileURLToPath(new URL('../../../bin/archify.mjs', import.meta.url));
 
@@ -29,7 +30,7 @@ function parse(repo, args) {
     options.set(key, args.shift());
   }
   if (['--base', '--head', '--ir', '--out'].some(k => !options.has(k)) ||
-      (options.has('--locale') && !['en', 'zh-CN'].includes(options.get('--locale')))) invalid();
+      (options.has('--locale') && !['en', 'zh-CN', 'zh-TW'].includes(options.get('--locale')))) invalid();
   return options;
 }
 
@@ -84,7 +85,7 @@ async function run([repoArg, ...args]) {
       supportedFixes: ['use the intended Architecture IR and its corresponding base or head capture'],
     });
   }
-  const locale = options.get('--locale') || (ir.meta?.locale === 'zh-CN' ? 'zh-CN' : 'en');
+  const locale = analysisLocale(options.get('--locale') || ir.meta?.locale);
   const temp = createOwnedTempDirectory('archify-drift-');
   const scratch = temp.path;
   let output;
@@ -101,7 +102,7 @@ async function run([repoArg, ...args]) {
       fail('drift/diagram-invalid', 'Archify could not deliver the authored Architecture diagram.');
     }
     const { extractFacts, buildGraph, loadConfig, mergeConfig, stableJson } = await import('../lib/analysis.mjs');
-    const { compareArchitectureDrift, checkDriftMapping } = await import('../lib/architecture-drift.mjs');
+    const { addCompiledOutputInputs, compareArchitectureDrift, checkDriftMapping } = await import('../lib/architecture-drift.mjs');
     const { renderDriftOverlay } = await import('../overlay/drift.mjs');
     checkDriftMapping(ir, map);
     const config = custom ? mergeConfig(loadConfig(null), custom) : loadConfig(null);
@@ -117,13 +118,14 @@ async function run([repoArg, ...args]) {
       const resolutionInputs = new Map();
       const { facts } = extractFacts(root, { language: 'ts', config, capturedOnly: true, onCapture({ reads }) {
         for (const [file, content] of reads) {
-          if (content === undefined) continue;
           const relative = path.relative(root, file).split(path.sep).join('/');
           if (relative !== '..' && !relative.startsWith('../') && !path.isAbsolute(relative)) {
-            resolutionInputs.set(relative, driftDigest(content));
+            if (content !== undefined) resolutionInputs.set(relative, driftDigest(content));
+            else if (skippedDriftDirectory(relative.split('/'))) resolutionInputs.set(relative, null);
           }
         }
       } });
+      addCompiledOutputInputs(resolutionInputs, facts);
       const tsconfig = 'tsconfig.json';
       if (!resolutionInputs.has(tsconfig)) resolutionInputs.set(tsconfig, null);
       if (!facts.files.length) fail('drift/no-sources', 'No JS/TS source files were selected.', { subject: { side } });

@@ -1,6 +1,12 @@
 # Code Analysis Quick Start
 
-An explicitly requested GitHub PR uses the same workbench:
+[Start locally](#start-locally) · [Prepare a report](#agent-entry-and-investigation) · [Review a PR](#review-a-github-pr) · [Compare commits](#offline-review-of-two-local-commits) · [Check in CI](#terminal-and-ci-code-analysis-check) · [Ask about source](#investigate-a-source-question) · [Language matrix](LANGUAGE-REFERENCE.md#capability-matrix)
+
+Run commands from the `archify/` package directory.
+
+## Review a GitHub PR
+
+For an explicitly requested PR, use the same workbench:
 
 ```sh
 node bin/archify.mjs code-analysis prepare /path/to/repo --pr https://github.com/OWNER/REPO/pull/42 --out out/pr-42 --locale zh-CN
@@ -27,19 +33,62 @@ This layer performs no new extraction or repository traversal. Reading is bounde
 
 In PR mode, short file/function addition and removal counts follow the original module labels, with detailed counts available on hover. Change badges (+/−/◇) open the captured source; grey dashed spikes show merge-base complexity alongside the current spikes. Removed functions can be marked against a surviving file; deleted files/modules remain in the change list. These annotations do not appear in ordinary repository analysis. A same-metric source edit can have a change badge without implying increased complexity or changed behavior.
 
-From the `archify/` package directory inside the Archify repository:
+## Offline review of two local commits
+
+Use exact Git commit IDs to generate a self-contained review without contacting GitHub:
 
 ```sh
-npm start -- "/path/to/project" --locale zh-CN
+node bin/archify.mjs code-analysis prepare /path/to/repo \
+  --base <40-character-base> --head <40-character-head> --language ts \
+  --out out/pinned-review
 ```
+
+Provision the Code Analysis dependencies and language tools beforehand. Git objects
+needed by the selected scope must be available locally. Missing commit or tree
+objects produce a diagnostic, and a failed run keeps the last good report.
+The reader compares the selected base directly with head. To match GitHub's PR
+comparison, resolve and pass its merge-base yourself. A dirty checkout, Git
+branch moves and untracked files do not change the selected commits or evidence.
+For a large repository, use `--scope <repo-directory>` to select a subtree.
+Git uses 50% similarity to detect renames; moves across the scope boundary
+appear as additions or removals, and Git may skip expensive similarity searches
+when more than 1000 unmatched paths remain.
+
+Open `out/pinned-review/analysis/repo.analysis.html` directly in a browser.
+**Review commits** shows the full Git identities. **Files** in Atlas lists
+changed files, and a rename links both saved paths. Source buttons are available
+for captured text. Changed files outside the analysis selection may still have
+a preview if they are regular UTF-8 files (up to 128 KiB per file and 4 MiB
+per side for supplemental previews). These previews do not expand analysis coverage. **Architecture assessment**
+links observed dependency changes to source. For JS/TS, add an existing
+`--ir architecture.json` and optional `--map overlay-map.json` to compare
+authored component relations using the same static analysis as `drift`.
+Select a relation to highlight its components or open its import evidence.
+Uncertain ownership, resolution and parsing remain visible in the relation.
+
+**Download review .md** exports both commits, changed paths, recorded
+dependency changes, source coordinates and coverage. The export omits source
+text. The HTML includes captured source excerpts and tasks. Share it with
+people who may read that source. You can also use the same pinned options with
+`archify start` or `code-analysis serve`.
+
+## Start locally
+
+```sh
+node bin/archify.mjs start "/path/to/project" --locale zh-CN
+```
+
+(In a source repository checkout, `npm start -- "/path/to/project" --locale zh-CN` runs the same command.)
 
 Open the printed URL. Without `--ir`, analysis starts on page load: the left workbench presents priorities and task-copy controls, alongside the interactive whole-repository Atlas. Select a finding to highlight its Atlas evidence; **Open source evidence** returns from Atlas to the left reader. Narrow screens stack the workbench above Atlas.
 
 To align an existing authored architecture diagram, add `--ir architecture.json`. That mode still delivers the original diagram first and analyzes only after **Code Analysis** is clicked. Use **Atlas** / **Classic view** to switch views; source mapping and IR validation are preserved. `--map` requires `--ir`.
 
-In either mode choose a priority or browse all findings, copy an AI task, and inspect captured source excerpts. **Show full file** expands a snippet. The task labels its evidence status; verify source before editing. `--locale en|zh-CN` overrides the diagram locale; without an override the IR locale is used, then English. Unrecognized IR locales fall back to English.
+In either mode choose a priority or browse all findings, copy an AI task, and inspect captured source excerpts. **Show full file** expands a snippet. The task labels its evidence status; verify source before editing. `--locale en|zh-CN|zh-TW` overrides the diagram locale; without an override the IR locale is used, then English. Unrecognized IR locales fall back to English.
 
 Keep the terminal running. After changing source code or the `--config` file, click **Re-analyze** on the overview: the repository and the config are read again without restarting, the page reloads with the new result, and the overview shows what changed since the previous analysis (new, no longer detected, and findings whose code changed). A finding that is no longer detected is not necessarily fixed: if the config, the rules that ran, or the files that parsed changed between the two runs, the comparison is marked as not directly comparable and says why (see [Comparing runs](#comparing-runs)). If a re-analysis fails, the last good result stays in place and the reason is shown next to the button. Only a changed architecture JSON needs a restart.
+
+Large working-tree views load source on demand when you open a file or an evidence link. The local server reads from the analysis capture. Keep the server running to view those files. Use `prepare` with a narrower `include` in your analysis config when you need a portable report.
 
 Analysis reads the working tree, including uncommitted and untracked source files. Results are labeled **Working tree**; any base commit is context only. Source panels use the text captured during extraction, and working-tree results do not provide commit-based source links. The raw facts retain that source text and a snapshot digest so findings, graphs, and source panels refer to the same extraction. Non-Git directories are supported.
 
@@ -47,24 +96,14 @@ The source panel marks captured changes against the base commit: green gutters f
 
 If the architecture JSON changes or becomes unavailable after startup, the analysis request is rejected and the page asks you to regenerate the diagram. Restart with the updated JSON and open the new URL. The server never rewrites your input JSON or silently combines a new architecture with the previous diagram.
 
-JavaScript, TypeScript, Python, Java, Go, Rust, C and C++ are selectable. Select one
-with `--language ts|py|java|go|rust|c|cpp`; `ts` covers both JavaScript and TypeScript.
-Each run uses one adapter; the [language reference](LANGUAGE-REFERENCE.md) has example commands and limits. A JS/TS or Python tree that also holds `.java` files
-keeps its language unless its root has a Maven/Gradle build file (see the
-[upgrade note](JAVA.md)). Choose explicitly for a mixed-language root. Add
-`--map overlay-map.json` when you need an explicit mapping between diagram
-components and code modules.
-
-Language extraction has its own prerequisites:
-
-| Adapter | Required tools and source scope |
-| --- | --- |
-| `ts` | Node.js; the module's bundled TypeScript parser. |
-| `py` | Node only; transplanted Pyright parser, Python 3.14 syntax by default. Set `python.targetVersion` to 3.8–3.14. |
-| `java` | Node.js; the module's bundled `java-parser` dependency; no JDK or project build. |
-| `go` | Go 1.18+ and a root `go.mod`; see [Go scope and tooling](GO.md). |
-| `rust` | Cargo/rustc 1.71+, a root `Cargo.toml` and the locked helper dependencies; see [Rust scope and tooling](RUST.md). |
-| `c`, `cpp` | An existing `compile_commands.json`, Python clang bindings and libclang; see [C/C++ scope and tooling](C_CPP.md). |
+Each run selects one adapter. For mixed roots, choose explicitly with
+`--language ts|py|java|kotlin|go|rust|c|cpp`. The [language matrix](LANGUAGE-REFERENCE.md#capability-matrix)
+covers extraction tools, complexity, call models, source questions and C6.
+JS/TS, Python, Java and Kotlin run in Node by default. Python extraction
+needs no interpreter. Java can opt into [JDK binding](JAVA.md#optional-jdk-method-binding).
+When a non-JVM adapter matches, Java and Kotlin remain eligible for automatic
+selection only with a root Maven/Gradle build or Gradle settings file.
+Use `--map overlay-map.json` with `--ir` for explicit component mapping.
 
 The Go and Rust adapters compile Archify's source helper, not the target
 project. Rust's first use may fetch the helper's locked dependencies; cached
@@ -85,15 +124,19 @@ Code Analysis is independent of native diagrams, explainers and stories. Ordinar
 node bin/archify.mjs code-analysis prepare /path/to/repo --out out/project-analysis --language ts --locale zh-CN
 ```
 
-Use `--ir architecture.json` only for an existing relevant diagram or an explicit request to align authored architecture boundaries. Do not author JSON merely to unlock analysis. Each run handles one adapter and discloses other languages; select the adapter from source counts. Tool prerequisites and first-run installs affect preparation time, so report measured latency rather than a fixed speed promise.
+Use `--ir architecture.json` only for an existing relevant diagram or an explicit request to align authored architecture boundaries. Do not author JSON merely to unlock analysis. Each run handles one adapter and discloses other languages; select the adapter from source counts. Tool prerequisites and first-run helper builds affect preparation time, so report measured latency rather than a fixed speed promise.
 
-`prepare` shares extraction, rules, tasks and atomic output rotation with `serve`, then exits. The JSON receipt gives scoped counts, coverage, priority leads and `html` (`out/project-analysis/analysis/repo.analysis.html`); `diagram` is null without IR, otherwise names the untouched delivered diagram. Open the HTML directly: the workbench and Atlas are ready offline, with captured tasks, source excerpts, an architecture brief and manual-copy fallbacks.
+`prepare` shares extraction, rules, tasks and result publication with `serve`, then exits. The JSON receipt gives scoped counts, coverage, priority leads and `html` (`out/project-analysis/analysis/repo.analysis.html`); `diagram` is null without IR, otherwise names the untouched delivered diagram. Open the HTML directly: the workbench and Atlas are ready offline, with captured tasks, source excerpts, an architecture brief and manual-copy fallbacks.
+
+Report publication and workbench review saves share an output-directory lock. A retry clears a stopped writer's staging before publication when it can verify the writer is gone. Linux retries check the system boot and process namespace before interpreting a PID. They also check the process start time when the same PID is still visible and its identity can be compared.
+
+If the lock owner is active or cannot be verified, `analysis/output-busy` leaves the lock in place. An empty lock is also retained because another process may be creating its owner; a crash during that brief creation window can therefore require manual inspection before retrying. Use a separate `--out` for independently retried containers or machines, including when a retained lock predates this owner check. After `analysis/output-recovery-required`, keep the output, move plan, and backups together for recovery.
 
 Under **Recheck after edits**, copy the saved start command and run it on the generating machine. It preserves language, locale, config, baseline and optional IR/map. Without IR, opening the printed URL starts analysis and compares with the captured result; with IR, click Code Analysis. Later edits use **Re-analyze**. The report never runs a command automatically. Tasks remain captured snapshots until current source is verified.
 
 Deliver the analysis HTML with one or two scoped conclusions; tasks may be given to a coding AI or investigated in the current conversation. Users need not learn command flags or supply a maintenance objective. Preserve a separately delivered diagram if analysis fails, and disclose the coverage/tool gap.
 
-The reader follows explicit `--locale`, then `meta.locale`: `zh-CN` uses Chinese, `en` and unrecognized locales use English. Source text, symbol names, rule identifiers, imported diagnostics and exported task evidence retain their original language. The first screen summarizes error-level diagnostics, file cycles, module dependency loops and configured layer rules. A zero is scoped to checks that ran; a rule that did not run is labelled as unchecked. Information-level signals remain available through finding filters. Select a priority card title to see its measurements and source location directly in the finding. The copy icon on the card copies the AI task without opening the finding; a check mark confirms success briefly without adding a status message. The **Copy architecture brief** icon shares the bounded hotspot and structural orientation with the headless receipt; its order is not inferred business importance.
+The reader follows explicit `--locale`, then `meta.locale`: `zh-CN` uses Simplified Chinese, `zh-TW` (`zh-Hant`, `zh-HK`, `zh-MO`) uses Traditional Chinese, `en` and unrecognized locales (including bare `zh`) use English. Source text, symbol names, rule identifiers, imported diagnostics and exported task evidence retain their original language. The first screen summarizes error-level diagnostics, file cycles, module dependency loops and configured layer rules. A zero is scoped to checks that ran; a rule that did not run is labelled as unchecked. Information-level signals remain available through finding filters. Select a priority card title to see its measurements and source location directly in the finding. The copy icon on the card copies the AI task without opening the finding; a check mark confirms success briefly without adding a status message. The **Copy architecture brief** icon shares the bounded hotspot and structural orientation with the headless receipt; its order is not inferred business importance.
 
 Atlas shows the relationship map and the four labelled repository totals in the right sidebar. **Map** and **Files** are short tabs. Map stays selected by default. Files replaces the map with a searchable captured-file list; it does not add a third column or a lower scrolling region. Hover a tab for its explanation, or use Left/Right and Home/End while a tab is focused. Choosing a file replaces the current finding and highlights its owner module when you return to Map; choosing a module/finding or clearing the selection replaces the file. The right panel previews and downloads its path, module and captured function names/lines as Markdown. This is navigation context from the saved analysis, without source content or complete diagnostic/task evidence; use a finding's source evidence and task actions for those. No fresh source or external-tool verification is implied. The complexity distribution, the scrollable module list, the dependency records and the legend are visible without expanding anything. Selecting a module smoothly expands its outer arc and dims unrelated modules; inspecting a function retains the selected module. When you leave a finding in the standalone report, Atlas restores the previous selection, zoom, tab and search. Use **Hide analysis** to free space for the star map and the left-edge grip to bring the reader back.
 
@@ -102,12 +145,12 @@ After edits, the prominent comparison reports **no longer detected**, **new** an
 ## Verify a previous task after edits
 
 1. Open a finding's **Task preview and download**, then click **Download task JSON** before editing. Use the Markdown or copy action to hand the task to a developer or coding agent.
-2. Make the change, run the project's checks separately, and **Re-analyze** in the live workbench, or run `prepare` again with the same output directory. Keep the immediately previous capture; running analysis again rotates the pair.
+2. Make the change, run the project's checks separately, and **Re-analyze** in the live workbench, or run `prepare` again with the same output directory. Open the finding again in the updated report as needed.
 3. Under **Verify a previous task**, select the task JSON and preview the analysis observations. To record your project checks, download the checks template, enter short check names and their statuses (`passed`, `failed`, `skipped`, or `not-run`), then load it and preview again. **Download verification JSON** exports the combined receipt. The prepared HTML works offline; these files are read in the browser and never sent to the local service.
 
 The receipt distinguishes observed finding changes from checks reported by the user. It does not run tests, verify their execution, or prove a fix. New findings are counted for the captured scope, not attributed to the task. Limited comparisons, missing evidence and unchanged imported reports are marked inconclusive where applicable. Refresh external reports with their original tools and settings before re-analysis; different bytes alone still do not prove the tool ran against the captured source. Do not put commands, logs or secrets into check names.
 
-For the same flow headlessly, point `verify-change` at the `analysis/` directory from `prepare` or `serve`. It reads the adjacent `analysis.previous/` capture. Example from the package directory:
+For the same flow headlessly, point `verify-change` at the `analysis/` directory from `prepare` or `serve`. Both interfaces use the task’s original analysis capture. For working-tree analyses, reusing the output directory keeps up to six distinct earlier findings captures within a 4 MiB history budget; the adjacent `analysis.previous/` capture remains available only when repository ownership matches. PR analyses do not retain this history: verification can use the pinned merge base and, when the PR and pins match, the adjacent previous PR head. Captures with the same task identity share one slot, including when supplemental evidence bytes differ. Retained history is tied to the canonical local repository directory and its filesystem identity. Captures made in the first second after directory creation or without a usable filesystem identity remain unowned. Older outputs without ownership metadata cannot be automatically adopted: matching a saved command does not prove that the checkout at that path is unchanged. Their tasks need an independently verified earlier capture; prepare a new task if that evidence is unavailable. Earlier task JSON remains usable when its capture can be matched unambiguously. Newly exported tasks include `source.analysisSha256`; older strict task validators that do not know this optional field reject them. Current validation still accepts tasks without the field. If an older capture has rotated out, point verification at an output directory that still contains it. As with other analysis artifacts, retained findings can include local evidence. Keep the output directory local. Example from the package directory:
 
 ```sh
 node bin/archify.mjs code-analysis verify-change out/project-analysis/analysis --task task.json --checks-template > checks.json
@@ -116,6 +159,8 @@ node bin/archify.mjs code-analysis verify-change out/project-analysis/analysis -
 ```
 
 Omit `--checks` to record only analysis observations. Use the original task JSON: its ID must match the selected findings. Exit 0 means the receipt was produced (even if project checks failed or the comparison was inconclusive); exit 2 returns a JSON error on stdout with `status: "error"` and `diagnostics` instead of a receipt. `task --verify` remains a separate current-source evidence check.
+
+To inspect a saved, unowned working-tree baseline without automatically trusting it, pass `--unverified-baseline /path/to/old/findings.json` to `verify-change` together with the original task. Save the old file before subsequent runs rotate the adjacent output. The file must be a valid findings document no larger than 64 MiB, and the task must match its captured findings. The receipt always sets `analysis.comparable` to false, records `legacy-owner-unverified`, marks every selected outcome inconclusive and does not count new findings. The baseline is not added to trusted history. A matching path, task or saved command does not prove repository continuity; investigate the source separately. This option does not apply to pinned PR comparisons or the browser report.
 
 
 ## Review architecture drift between two commits
@@ -134,8 +179,8 @@ node bin/archify.mjs code-analysis drift /path/to/local/repo \
 Use two full local Git commit SHAs and a fresh output directory outside the
 source repository (with an existing parent). `--map` is optional and uses the
 same component-to-module mapping as `check --ir`. `--config` supplies one
-Code Analysis configuration for both pins. Use `--locale en` or
-`--locale zh-CN` to choose the review language. An authored IR with repository
+Code Analysis configuration for both pins. Use `--locale en`, `--locale zh-CN`, or
+`--locale zh-TW` to choose the review language. An authored IR with repository
 evidence must pin either compared commit and pass the ordinary Architecture
 delivery checks.
 
@@ -268,7 +313,7 @@ In the Atlas, focusing any module marks the files other modules import, whether 
 
 ## Function complexity
 
-Every Python and JS/TS function is measured the same way. **Cyclomatic complexity** is 1 plus one for each decision point:
+All adapters report complexity for measured functions. For Python and JS/TS, **cyclomatic complexity** starts at 1 and increases by one for each decision point below.
 
 Java methods and constructors use the same thresholds, with the Java-specific decision points and naming described in [Java complexity](JAVA.md#complexity).
 
@@ -279,7 +324,7 @@ Java methods and constructors use the same thresholds, with the Java-specific de
 | Error handling | `except` | `catch` |
 | Conditional expressions | `x if c else y` | `c ? x : y` |
 | Cases | non-default `case` | non-default `case` |
-| Boolean operators | each extra `and`/`or` operand | each `&&`, `||`, `??` (and `&&=`, `||=`, `??=`) |
+| Boolean operators | each extra `and`/`or` operand | each `&&`, `\|\|`, `??` (and `&&=`, `\|\|=`, `??=`) |
 | Comprehensions | each `for`/`if` clause | — |
 
 Optional chaining (`?.`) is not counted. **Nesting depth** is the deepest stack of blocks; `elif`/`else if` stays at its `if`'s depth.
@@ -355,8 +400,9 @@ If the concentration is intended, accept the finding with that reason. An accept
 
 ## Duplicate code (C6, optional)
 
-All six source languages can use **jscpd 5.4.3** to report token duplicates as
-`redundancy/duplicate-block` warnings. Install the native executable separately
+C6 uses **jscpd 5.4.3** with the JS/TS, Python, Java, Go and Rust adapters to
+report token duplicates as `redundancy/duplicate-block` warnings. Install the
+native executable separately
 using [jscpd's distribution instructions](https://github.com/kucherenko/jscpd/blob/b82d84186389590fed0813d005391f3b8147dcfa/README.md#quick-start),
 then enable it in the existing analysis config:
 
@@ -396,7 +442,7 @@ caller's working directory. On Windows select the native `.exe`, not an npm
 `.cmd` launcher. No detector is downloaded or installed by an analysis run.
 When the block is absent, `enabled` is false, or `ignore` includes
 `redundancy/duplicate-block`, the optional executable is not probed or run.
-The selected language's extraction prerequisites above still apply. C6 adds
+The [extraction prerequisites](LANGUAGE-REFERENCE.md#capability-matrix) still apply. C6 adds
 the jscpd executable to that setup; it does not replace the language adapter.
 
 The mode is `weak`: whitespace and comments are ignored, while identifiers and
@@ -454,7 +500,7 @@ Real projects have findings the team knows about and has decided to leave for no
 node bin/archify.mjs code-analysis check "/path/to/project" --baseline analysis-baseline.json --update-baseline --reason "existing debt when analysis was adopted"
 ```
 
-This writes every current finding to `analysis-baseline.json` with that reason. Edit the reasons per entry if you like, and commit the file. Pass it to the page with `--baseline analysis-baseline.json` (`npm start -- … --baseline …`) or to `check`.
+This writes every current finding to `analysis-baseline.json` with that reason. Edit the reasons per entry if you like, and commit the file. Pass it to the page with `--baseline analysis-baseline.json` (`node bin/archify.mjs start … --baseline …`, or `npm start -- … --baseline …` in a source checkout) or to `check`.
 
 - Accepted findings stay listed, marked **accepted** with their reason, but no longer count toward the verdict, the priorities, the diagram colours, or a CI failure.
 - An accepted **error** is the exception for colour: it no longer fails CI or counts toward the priorities, but its component stays red and it is marked **accepted · still to fix**. The baseline records a decision to wait, not a repair.
@@ -473,7 +519,7 @@ node bin/archify.mjs code-analysis check "/path/to/project" --baseline analysis-
 | --- | --- |
 | `--fail-on error\|warning\|info\|never` | Fail when an open finding reaches this level (default `warning`). |
 | `--baseline file` | Accepted findings do not fail the run unless their code changed. |
-| `--out dir` | Write `raw-facts`, `module-graph`, `findings`, `review` and `overview` JSON. The previous `findings.json` in that directory is compared with automatically. |
+| `--out dir` | Publish `raw-facts`, `module-graph`, `findings`, `review` and `overview` JSON together. The last complete run's `findings.json` in that directory is compared with automatically. |
 | `--compare findings.json` | Compare with a specific earlier run instead. |
 | `--new-only` | Fail only on findings that are new since the comparison, for gating pull requests. Without a previous run to compare with, every open finding counts as new, so a missing comparison artifact cannot pass the gate. |
 | `--update-baseline [--reason text]` | Write the baseline instead of checking. |
@@ -481,6 +527,43 @@ node bin/archify.mjs code-analysis check "/path/to/project" --baseline analysis-
 
 Exit codes: `0` passed, `1` the gate failed, `2` the analysis could not run (the diagnostic says why). A failing run without `--baseline` offers the command that records today's findings in `analysis-baseline.json`, for a first run or after a rule became stricter. If the baseline or drill-down command contains control characters, the summary points to the exact command in the `--json` receipt under `gate.adopt` or `investigation.drillDown`. The printed summary lists failing findings as `path:line` with their ids, the comparison counts, and stale baseline entries.
 
+
+### Keep the PR comparison fixed across retries
+
+An analysis that exits `1` can still publish its reports. A later run in
+the same output directory would use those reports for automatic comparison.
+Pass the original comparison file explicitly when retrying a PR gate.
+
+Record the base and head commits from the PR event. Check out their merge base
+in `BASE_TREE` and the recorded head in `HEAD_TREE`. Use the same
+`ARCHIFY_CLI` (path to `bin/archify.mjs`), `ANALYSIS_LANGUAGE`, and
+`ANALYSIS_CONFIG` (path to the shared configuration) for both commands.
+Put the output directories outside the checkouts.
+
+Generate the comparison report once for this pair of commits.
+
+```sh
+node "$ARCHIFY_CLI" code-analysis check "$BASE_TREE" \
+  --language "$ANALYSIS_LANGUAGE" --config "$ANALYSIS_CONFIG" \
+  --out "$BASE_OUT" --fail-on never --json
+```
+
+After this command exits `0`, save `BASE_OUT/findings.json` with the
+comparison's commit IDs and tool configuration. Each attempt restores that
+same file and uses a fresh `ATTEMPT_OUT`.
+
+```sh
+mkdir -p "$ATTEMPT_OUT" || exit 2
+node "$ARCHIFY_CLI" code-analysis check "$HEAD_TREE" \
+  --language "$ANALYSIS_LANGUAGE" --config "$ANALYSIS_CONFIG" \
+  --compare "$BASE_OUT/findings.json" --new-only --fail-on warning \
+  --out "$ATTEMPT_OUT" --json > "$ATTEMPT_OUT/receipt.json"
+```
+
+Keep the CLI exit status when the step ends. Save the attempt reports and
+receipt for exits `0` and `1`, including when findings block the gate.
+On exit `2`, save the error receipt. A missing or invalid file passed to
+`--compare` produces exit `2`.
 
 ## Config files
 
@@ -558,20 +641,25 @@ The contract is `schemas/ai-task.schema.json`; examples for each finding kind an
 
 ### Investigate a source question
 
-To investigate a JS/TS function or feature without a finding:
+Start with the [language matrix](LANGUAGE-REFERENCE.md#capability-matrix).
+Outside JS/TS, pass a saved analysis directory for supported entries. C/C++
+headers also require `--context <translation-unit>`. For Kotlin, use
+[current call facts](KOTLIN.md#calls) to navigate overloads.
+
+For example, investigate a JS/TS function without a finding:
 
 ```sh
 node bin/archify.mjs code-analysis task .analysis --question "How does this function validate its input?" --entry src/validate.mjs --function validate --root "/path/to/project" --format json --out question.json --json
 ```
 
-Entries may be `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts` or `.tsx`; `.d.ts`, `.d.mts` and `.d.cts` declaration files are rejected because their call bodies are not captured. Use an existing analysis directory when available; omitting it keeps missing facts explicit. `--function` is optional and accepts a captured name or qualified name. The output records entry/source identity, direct import freshness, captured and indexed scope, and up to 40 calls in the selected source range. Inspect `calls.coverage`, `total` and `omitted`: unavailable coverage has a null total; a captured zero only means no collected CallExpressions in that range. The JSON receipt repeats call coverage so it remains visible with `--json`.
+JS/TS entries may be `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts` or `.tsx`; `.d.ts`, `.d.mts` and `.d.cts` declaration files are rejected because their call bodies are not captured. Use an existing analysis directory when available; omitting it keeps missing facts explicit. `--function` is optional and accepts a captured name or qualified name. The output records entry/source identity, direct import freshness, captured and indexed scope, and up to 40 calls in the selected source range. Inspect `calls.coverage`, `total` and `omitted`: unavailable coverage has a null total; a captured zero only means no collected CallExpressions in that range. The JSON receipt repeats call coverage so it remains visible with `--json`.
 
 Changed or unavailable entry facts and entry parse errors return exit 1. A usable entry returns exit 0 even when call coverage is unavailable; the output remains `orientation-only`. Neither code means the semantic question has been answered. Call targets describe supported lexical bindings, with separate source-freshness checks, not runtime execution or complete impact. The host Agent completes the [function analysis workflow](FUNCTION-ANALYSIS.md), reading current source and verifying consequential claims before delivering an answer. Finding export and verification options remain separate from question mode.
 
 ### Investigate a changed source file
 
-Capture two JS/TS roots using the
-current extractor and one analysis configuration:
+Use an entry suffix from the [paired column](LANGUAGE-REFERENCE.md#capability-matrix)
+to select one extractor for both roots. For example, compare a JS/TS file:
 
 ```sh
 node bin/archify.mjs code-analysis task --question "Which source paths changed?" --base-root "/path/to/base" --root "/path/to/head" --entry src/validate.mjs --format json --out "/path/to/review/change.json" --json
@@ -581,7 +669,7 @@ node bin/archify.mjs code-analysis task --question "Which source paths changed?"
 uncommitted sources; it reads files without executing the target application. It
 compares text/function locations, records lexical call references and keeps module
 import references separate. It does not use an existing analysis directory or
-accept `--function`. Optional `--config` applies one analysis configuration to both
+accept `--function` or `--context`. Optional `--config` applies one analysis configuration to both
 sides; observed compiler/package differences limit binding attribution.
 
 The receipt reports per-side `definitionCoverage` and any incomplete-coverage
