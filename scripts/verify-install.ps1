@@ -15,19 +15,32 @@
   Exit code 0 = PASS, 1 = FAIL (warnings alone do not fail).
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File scripts\verify-install.ps1
-  powershell -ExecutionPolicy Bypass -File scripts\verify-install.ps1 -Workspace C:\path\to\repo
+  powershell -NoProfile -File scripts\verify-install.ps1
+  powershell -NoProfile -File scripts\verify-install.ps1 -Workspace C:\path\to\repo
+.EXAMPLE
+  # Personal scope, including optional Windows Progress Pulse files
+  powershell -NoProfile -File scripts\verify-install.ps1 -WithProgressPulse
 #>
 param(
   [string]$Target = "",
   [string]$Project = "",
   [string]$Source = "",
-  [string]$Workspace = ""
+  [string]$Workspace = "",
+  [switch]$WithProgressPulse
 )
 
+$ErrorActionPreference = "Stop"
+if ($WithProgressPulse -and ($Project -or $Target)) {
+  throw '-WithProgressPulse is opt-in and personal only. Omit -Project and -Target.'
+}
 if (-not $Source) { $Source = Split-Path -Parent $PSScriptRoot }
+$Source = (Resolve-Path -LiteralPath $Source -ErrorAction Stop).ProviderPath
+if ($WithProgressPulse) {
+  . (Join-Path $PSScriptRoot 'progress-pulse-files.ps1')
+  $pulsePlan = @(Get-PulsePlan $Source)
+}
 $SrcSkills = Join-Path $Source "skills"
-if (-not (Test-Path $SrcSkills -PathType Container)) { Write-Host "FAIL: no skills\ under source $Source"; exit 1 }
+if (-not (Test-Path -LiteralPath $SrcSkills -PathType Container)) { Write-Host "FAIL: no skills\ under source $Source"; exit 1 }
 
 if ($Project) { $Target = Join-Path $Project ".github\skills"; $Scope = "PROJECT (one workspace only)" }
 elseif (-not $Target) { $Target = Join-Path $HOME ".copilot\skills"; $Scope = "PERSONAL (all VS Code workspaces)" }
@@ -39,16 +52,16 @@ function Bad($m)  { $script:fail++; Write-Host "FAIL  $m" }
 function Warn($m) { $script:warn++; Write-Host "WARN  $m" }
 
 function Get-SkillHash($Dir) {
-  $lines = Get-ChildItem $Dir -Recurse -File | Sort-Object FullName | ForEach-Object {
+  $lines = Get-ChildItem -LiteralPath $Dir -Recurse -File -Force | Sort-Object FullName | ForEach-Object {
     $rel = $_.FullName.Substring($Dir.Length)
-    "$rel=$((Get-FileHash $_.FullName -Algorithm SHA256).Hash)"
+    "$rel=$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash)"
   }
   $bytes = [System.Text.Encoding]::UTF8.GetBytes([string]::Join("`n", $lines))
   return [BitConverter]::ToString(([System.Security.Cryptography.SHA256]::Create()).ComputeHash($bytes)) -replace "-", ""
 }
 
 function Get-Description($SkillMd) {
-  $lines = Get-Content $SkillMd
+  $lines = Get-Content -LiteralPath $SkillMd -Encoding UTF8
   $inFm = $false; $desc = $null; $folded = $false
   foreach ($line in $lines) {
     if ($line -match "^---\s*$") { if ($inFm) { break } else { $inFm = $true; continue } }
@@ -68,18 +81,18 @@ Write-Host "Target : $Target"
 Write-Host "Scope  : $Scope"
 Write-Host ""
 
-if (-not (Test-Path $Target -PathType Container)) { Bad "target directory missing: $Target"; Write-Host ""; Write-Host "RESULT: FAIL (target missing)"; exit 1 }
+if (-not (Test-Path -LiteralPath $Target -PathType Container)) { Bad "target directory missing: $Target"; Write-Host ""; Write-Host "RESULT: FAIL (target missing)"; exit 1 }
 Ok "target directory exists"
 
 $count = 0
-foreach ($srcDir in Get-ChildItem $SrcSkills -Directory) {
+foreach ($srcDir in Get-ChildItem -LiteralPath $SrcSkills -Directory) {
   $name = $srcDir.Name
-  if (-not (Test-Path (Join-Path $srcDir.FullName "SKILL.md"))) { continue }
+  if (-not (Test-Path -LiteralPath (Join-Path $srcDir.FullName "SKILL.md"))) { continue }
   $count++
   $dest = Join-Path $Target $name
   $destMd = Join-Path $dest "SKILL.md"
-  if (-not (Test-Path $destMd)) { Bad "$name`: missing (no $destMd)"; continue }
-  $fnameLine = Select-String -Path $destMd -Pattern "^name:\s*(.+?)\s*$" | Select-Object -First 1
+  if (-not (Test-Path -LiteralPath $destMd)) { Bad "$name`: missing (no $destMd)"; continue }
+  $fnameLine = Select-String -LiteralPath $destMd -Pattern "^name:\s*(.+?)\s*$" | Select-Object -First 1
   $fname = if ($fnameLine) { $fnameLine.Matches[0].Groups[1].Value.Trim('"', "'") } else { "" }
   if ($fname -ne $name) { Bad "$name`: frontmatter name is '$fname'"; continue }
   if ($name -notmatch "^[a-z0-9-]{1,64}$") { Bad "$name`: name invalid for VS Code"; continue }
@@ -92,6 +105,13 @@ foreach ($srcDir in Get-ChildItem $SrcSkills -Directory) {
 Write-Host "Checked $count repo skills."
 Write-Host ""
 
+if ($WithProgressPulse) {
+  foreach ($item in $pulsePlan) {
+    if ($item.Change) { Bad "Pulse missing or different: $($item.Relative)" }
+    else { Ok "Pulse $($item.Relative)" }
+  }
+  Write-Host 'File checks only. Confirm hook events, status access and notifications in VS Code.'
+}
 $dups = @()
 $otherLocations = @(
   @((Join-Path $HOME ".copilot\skills"), "~/.copilot/skills"),
@@ -99,15 +119,15 @@ $otherLocations = @(
   @((Join-Path $HOME ".agents\skills"), "~/.agents/skills")
 )
 if ($Workspace) {
-  $otherLocations += @((Join-Path $Workspace ".github\skills"), "workspace/.github/skills")
-  $otherLocations += @((Join-Path $Workspace ".claude\skills"), "workspace/.claude/skills")
-  $otherLocations += @((Join-Path $Workspace ".agents\skills"), "workspace/.agents/skills")
+  $otherLocations += ,@((Join-Path $Workspace ".github\skills"), "workspace/.github/skills")
+  $otherLocations += ,@((Join-Path $Workspace ".claude\skills"), "workspace/.claude/skills")
+  $otherLocations += ,@((Join-Path $Workspace ".agents\skills"), "workspace/.agents/skills")
 }
 foreach ($loc in $otherLocations) {
   if ($loc[0] -eq $Target) { continue }
-  if (-not (Test-Path $loc[0] -PathType Container)) { continue }
-  foreach ($srcDir in Get-ChildItem $SrcSkills -Directory) {
-    if (Test-Path (Join-Path $loc[0] $srcDir.Name)) { $dups += "$($srcDir.Name)@$($loc[1])" }
+  if (-not (Test-Path -LiteralPath $loc[0] -PathType Container)) { continue }
+  foreach ($srcDir in Get-ChildItem -LiteralPath $SrcSkills -Directory) {
+    if (Test-Path -LiteralPath (Join-Path $loc[0] $srcDir.Name)) { $dups += "$($srcDir.Name)@$($loc[1])" }
   }
 }
 if ($dups.Count) { Warn "same skill also present elsewhere (VS Code may list/load it twice): $($dups -join ' ')" }
@@ -123,9 +143,9 @@ if ($codeCmd) {
   } else { Warn "VS Code version unparsable: $v (need >= 1.109)" }
 } else { Warn "'code' not on PATH here - verify on the target machine: VS Code >= 1.109 (latest recommended)" }
 
-$settings = Join-Path $env:APPDATA "Code\User\settings.json"
-if (Test-Path $settings) {
-  if ((Get-Content $settings -Raw) -match '"chat\.useAgentSkills"\s*:\s*false') { Bad "chat.useAgentSkills is false in $settings - Agent Skills are disabled" }
+$settings = if ($env:APPDATA) { Join-Path $env:APPDATA "Code\User\settings.json" } else { Join-Path $HOME ".config/Code/User/settings.json" }
+if (Test-Path -LiteralPath $settings) {
+  if ((Get-Content -LiteralPath $settings -Raw) -match '"chat\.useAgentSkills"\s*:\s*false') { Bad "chat.useAgentSkills is false in $settings - Agent Skills are disabled" }
   else { Ok "chat.useAgentSkills not disabled in user settings" }
 } else { Warn "no VS Code user settings.json found here (fine if VS Code is on another machine)" }
 
