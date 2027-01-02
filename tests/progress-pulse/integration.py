@@ -63,7 +63,7 @@ with tempfile.TemporaryDirectory() as scratch, tempfile.TemporaryDirectory(prefi
     base=repo/'.copilot/progress-pulse'
     hooks=json.loads(script.with_suffix('.json').read_text())
     assert hooks['version']==1
-    assert set(hooks['hooks'])=={'sessionStart','userPromptSubmitted','agentStop','sessionEnd'}
+    assert set(hooks['hooks'])=={'sessionStart','userPromptSubmitted','agentStop','sessionEnd','postToolUse'}
     for name,entries in hooks['hooks'].items():
         h,=entries
         assert h['powershell'].endswith("'__PULSE_SCRIPT__' -Event "+name)
@@ -123,3 +123,50 @@ with tempfile.TemporaryDirectory() as scratch, tempfile.TemporaryDirectory(prefi
     assert not any('NEVER_LOG_PROMPT' in txt(f) for f in base.rglob('*.log'))
     assert len(txt(base/'hook-errors.log').splitlines())==3
     print('PASS no orphan markers, child errors or prompt leakage; single-object stdout')
+    # Backdate a temporary active turn and the recorded quiet period. Exercise
+    # the production 600s scan and real command boundary without sleeping 10m.
+    s='watchdog'
+    invoke('sessionStart',s)
+    here=folder(s)
+    start=dt.datetime.now(dt.timezone.utc)-dt.timedelta(seconds=598)
+    (here/'active.txt').write_text(start.strftime('%Y-%m-%dT%H:%M:%S.%f0+00:00'))
+    def checkpoint(order,action,*args,success=True):
+        r=subprocess.run([ps,'-NoProfile','-File',str(script),'-Event','checkpoint',
+                          '-Key',key(s),'-Order',order,'-Rev','1','-Action',action,*args],
+                         capture_output=True,text=True,timeout=9)
+        assert (r.returncode==0)==success,r
+        return r.stdout
+    receipt=checkpoint('w01','Start')
+    turn=receipt.split('turn=')[1].split('.')[0]
+    checkpoint('w02','Start','-ExpectedMinutes','25')
+    ledger=here/'commander.json'
+    book=json.loads(txt(ledger))
+    for w in book['orders']:
+        for field in ['beat','proof','due','start']:
+            w[field]-=605
+    ledger.write_text(json.dumps(book))
+    watcher=subprocess.Popen([ps,'-NoProfile','-File',str(script),'-Event','watch','-Key',key(s)])
+    try:
+        wait(lambda:'Commander check | w01 r1 WARN quiet' in log(s),'single watcher emits 600s warning')
+        assert 'w02' not in log(s)
+        invoke('postToolUse',s,{'agentId':'other'})
+        invoke('postToolUse',a)
+        def root_hook():
+            r=subprocess.run([ps,'-NoProfile','-File',str(script),'-Event','postToolUse'],
+                             input=json.dumps(dict(sessionId=s,toolName='view',toolResult=dict(
+                                 resultType='success',textResultForLlm='NEVER_LOG_PROMPT'))),
+                             capture_output=True,text=True,check=True,timeout=9)
+            assert not r.stderr,r
+            return json.loads(r.stdout)
+        assert 'w01 r1 WARN quiet' in root_hook()['additionalContext']
+        assert root_hook()=={}
+        assert 'WARN' in checkpoint('w01','Check','-Turn',turn)
+        assert 'OK' in checkpoint('w01','Progress','-Turn',turn)
+        print('PASS one root delivery, isolated agent and session, durable check and recovery')
+        checkpoint('w02','Beat','-Turn','r0',success=False)
+        assert len(txt(base/'hook-errors.log').splitlines())==4
+        assert 'NEVER_LOG_PROMPT' not in txt(ledger)+log(s)
+        print('PASS stale turn rejected, no tool content in ledger or log')
+    finally:
+        invoke('agentStop',s)
+        assert watcher.wait(timeout=8)==0

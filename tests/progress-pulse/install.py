@@ -52,7 +52,7 @@ with tempfile.TemporaryDirectory(prefix="pulse installer ") as scratch:
     assert 'up-to-date:56 ' in ps(ins,switch)
     assert 'RESULT: PASS' in ps(ver,switch)
     h = json.loads((hooks/'progress-pulse.json').read_text())['hooks']
-    assert len(h)==4
+    assert len(h)==5 and 'postToolUse' in h
     for e,(c,) in h.items():
         assert c['powershell']=="& '"+str(hooks/'progress-pulse.ps1').replace("'","''")+"' -Event "+e
     print('PASS generated personal hook commands, paths with special characters')
@@ -71,10 +71,24 @@ with tempfile.TemporaryDirectory(prefix="pulse installer ") as scratch:
     flag=state.parent/'test-10s.flag'
     flag.touch()
     assert call('userPromptSubmitted')=={}
+    assert call('postToolUse')=={}
     t=dt.datetime.now(dt.timezone.utc).isoformat()
     status=dict(state='working',startedAt=t,updatedAt=t,done=['setup'],pending=['wait'],
                 current='timer test',etaMinutes=dict(min=0,max=1),etaBasis='25s wait')
     (state/'status.json').write_text(json.dumps(status))
+    def mark(action,*args):
+        return run('pwsh','-NoProfile','-File',str(hooks/'progress-pulse.ps1'),
+                   '-Event','checkpoint','-Key',match[1],'-Order','w01','-Rev','1',
+                   '-Action',action,*args)
+    token=mark('Start').split('turn=')[1].split('.')[0]
+    err=['-Turn',token,'-Kind','test','-Signature','101']
+    assert 'OK' in mark('Error',*err)
+    assert 'WARN test' in mark('Error',*err)
+    assert 'WARN test' in call('postToolUse')['additionalContext']
+    assert call('postToolUse')=={}
+    assert 'WARN test' in mark('Check','-Turn',token)
+    assert 'STOP' in mark('Hold','-Turn',token)
+    print('PASS installed smoke with repeated test error, root context and checkpoint fallback')
     time.sleep(11)
     status.update(state='done',current='complete',pending=[],updatedAt=dt.datetime.now(dt.timezone.utc).isoformat())
     (state/'status.json').write_text(json.dumps(status))
@@ -85,13 +99,13 @@ with tempfile.TemporaryDirectory(prefix="pulse installer ") as scratch:
     log=(state/'updates.log').read_text()
     assert 'START interval=10s' in log and 'PULSE working | ETA ' in log and 'FINAL done' in log,log
     assert 'setup' in log and 'wait' in log and not (state/'active.txt').exists()
-    print('PASS all four installed shell commands and ten-second flag')
+    print('PASS all five installed shell commands and ten-second flag')
     before = snapshot(folder)
     ps(ins,switch,'-Check')
     assert 'up-to-date:56 ' in ps(ins,switch)
     assert snapshot(folder)==before
     print('PASS byte and timestamp idempotence')
-    changed = hooks/'progress-format.ps1'
+    changed = hooks/'commander-watch.ps1'
     original = changed.read_bytes()
     changed.write_text('local edit')
     assert 'Pulse missing' in ps(ver,switch,code=1)
@@ -99,7 +113,7 @@ with tempfile.TemporaryDirectory(prefix="pulse installer ") as scratch:
     assert changed.read_text()=='local edit'
     ps(ins,switch)
     assert changed.read_bytes()==original
-    assert next(folder.glob('skills-backup/*/pulse/hooks/progress-format.ps1')).read_text()=='local edit'
+    assert next(folder.glob('skills-backup/*/pulse/hooks/commander-watch.ps1')).read_text()=='local edit'
     assert other.read_text()=='{}' and (folder/'skills/other').is_dir()
     print('PASS detects, backs up and repairs drift while preserving unrelated files')
     dup = home/'an app' / '.github/skills/progress'
@@ -117,8 +131,8 @@ with tempfile.TemporaryDirectory(prefix="pulse installer ") as scratch:
     assert inst.read_bytes()==first and inst.read_text().count('BEGIN adhd-combo core')==1
     print('PASS project core merges once, preserves surrounding Unicode')
     ps(ins,switch,'-Only','progress',more={'COPILOT_HOME':str(folder)})
-    (hooks/'progress-format.ps1').unlink()
-    (hooks/'progress-format.ps1').symlink_to(other)
+    (hooks/'commander-watch.ps1').unlink()
+    (hooks/'commander-watch.ps1').symlink_to(other)
     ps(ins,switch,code=1)
     assert other.read_text()=='{}'
     print('PASS linked Pulse file rejected')

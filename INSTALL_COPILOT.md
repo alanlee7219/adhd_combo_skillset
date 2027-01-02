@@ -36,19 +36,20 @@ If the agent cannot run terminal commands but you may run them, use the same thr
 | Personal path under `~/.copilot/` | Purpose |
 |---|---|
 | `skills/<name>/SKILL.md` and siblings | One directory per skill. Only direct children of the source `skills/` with a root SKILL.md count. The commander-loop-pack resource directory is skipped. |
-| `hooks/progress-pulse.json` | Four Windows command hooks generated with an absolute quoted script path for this profile. Do not copy the template verbatim. |
+| `hooks/progress-pulse.json` | Five Windows command hooks generated with an absolute quoted script path for this profile. Do not copy the template verbatim. |
 | `hooks/progress-pulse.ps1` | Event entry point and independent local worker. |
+| `hooks/commander-watch.ps1` | Per-order checkpoints, recovery limits and fixed hook advice. |
 | `hooks/progress-format.ps1` | JSON validation, ETA, formatting and Windows toast helper. |
 | `instructions/progress-pulse.instructions.md` | Guidance for checkpoints, scoped to all file patterns. Context and permissions can limit when it applies. |
 | `progress-pulse/<session key>/` | Created at runtime. Contains the status file, log, locks and active marker. The key is derived from the session ID. |
 
-Only the skills are installed by default. The four additional files require the switch. A custom `COPILOT_HOME` pointing elsewhere is unsupported. Never install both the earlier project hook and the personal hook. Check for duplicates via `/hooks`. Moving to a different profile requires rerunning setup there.
+Only the skills are installed by default. The five additional files require the switch. A custom `COPILOT_HOME` pointing elsewhere is unsupported. Never install both the earlier project hook and the personal hook. Check for duplicates via `/hooks`. Moving to a different profile requires rerunning setup there.
 
 The timer is local. This code has no network calls, tokens, scheduled tasks or remote notifications. It reads the hook payload but does not log raw prompts, tool inputs or working directories. Checkpoints and logs **can contain sensitive text**. They persist locally and Windows might display them on the lock screen. Follow retention rules. To suppress toast attempts, create an empty `~/.copilot/progress-pulse/log-only.flag` file. This does not stop local logging. Do not enable Pulse where those files are prohibited.
 
 ## 3. Short test on the company computer
 
-Use a permitted, non-sensitive local workspace. Start a **new Copilot session** after installation. Check Chat → Open Customizations → Skills for `progress`, Instructions for the Pulse file and Hooks for the four user events. The file verifier cannot check these screens. Use only one active test chat.
+Use a permitted, non-sensitive local workspace. Start a **new Copilot session** after installation. Check Chat → Open Customizations → Skills for `progress`, Instructions for the Pulse file and Hooks for the five user events. The file verifier cannot check these screens. Use only one active test chat.
 
 1. In the integrated PowerShell terminal create a temporary ten-second flag before submitting the test task.
 
@@ -88,6 +89,21 @@ Expect a session event, `START interval=10s`, a `PULSE` with setup, wait and a f
 | Log works but no notification | Check Windows notification settings, focus mode and PowerShell app registration. A successful API call cannot prove display. |
 | Stale or unknown ETA | No reliable recent checkpoint. Review the actual command or task before acting. |
 
+### Commander smoke test
+
+Run `powershell.exe -NoProfile -File .\tests\progress-pulse\commander.tests.ps1` for a fast offline simulation in a temporary file. For live delivery start a fresh Copilot chat, confirm sessionStart, userPromptSubmitted, postToolUse, agentStop and sessionEnd in /hooks, then paste this in a permitted sandbox.
+
+```text
+/commander-loop Smoke test only. Use commander-watch.md with the real Pulse
+session key. No delegation or project edits. Start w01 r1, then simulate two
+identical test errors with signature 101 using the checkpoint helper. Do not
+run a failing test. Read the result of one harmless tool and report whether
+postToolUse supplied additionalContext beyond the helper output. Check w01,
+expect WARN test, then Hold. Do not retry or restart. If unavailable say so.
+```
+
+Check hook diagnostics for delivery on the second error command or next successful tool. The helper prints advice independently. A WARN alone cannot prove context injection. To check real timing, use a separate permitted turn with a registered 10-minute quiet slot and no further beats for that slot. Keep the turn active through the first eligible scan (up to 20 minutes), then check updates.log for `Commander check`. End the test with Hold. The short Pulse flag does not change the 600-second check.
+
 ## 4. Timing and accuracy
 
 `sessionStart` supplies the per-session path. An initial prompt or `userPromptSubmitted` activates the timer. A later prompt can restart it. A blank tab alone does not start reminders. Each active session has an independent worker. It reads the last checkpoint and targets a five-minute interval while the computer is awake. It skips missed intervals after a pause. Local logs have the full summary. Notifications may truncate it.
@@ -95,6 +111,12 @@ Expect a session event, `START interval=10s`, a `PULSE` with setup, wait and a f
 The worker checks for a fresh done or blocked record about every two seconds and stops on either, on `agentStop` (turn ended), `sessionEnd`, or after 12 hours. A turn ending does not prove success. A background job can outlive a turn. A crash or missed termination can leave reminders until the cap. To stop a specific worker manually, remove only its `active.txt` after confirming the session key. Never terminate arbitrary PowerShell processes.
 
 The timer cannot inspect private model reasoning, force file writes, verify project output or inject scheduled chat messages. An ETA uses the reported update time and evidence. The worker flags ten-minute-old working records, invalidates expired estimates and reports missing or malformed status. A stale checkpoint does not prove a job failed.
+
+### Commander-loop only
+
+[Checkpoint protocol and retry playbook](skills/commander-loop/commander-watch.md). The shared watcher checks registered slots in commander.json alongside status.json. An alert prefixes the usual log and optional toast. There is no process discovery, raw output capture, forced turn or cancellation. Only the active turn is watched. The existing generic status warning can still indicate stale reporting during a legitimate long step.
+
+The [VS Code Copilot target](https://code.visualstudio.com/docs/agent-customization/hooks) uses the [GitHub hook lifecycle and output schema](https://docs.github.com/en/copilot/reference/hooks-reference#posttooluse-output). There is no periodic event or in-flight tool injection in that interface. A new personal postToolUse command runs after successful tools, including outside commander-loop, adding PowerShell startup overhead. It receives tool input and result locally, discards their content and returns {} unless a matching active session has pending root advice. It skips subagent events identified by agentId. Each stage is offered once, without a delivery guarantee. Workers get the protocol through [delegation](https://code.visualstudio.com/docs/agents/run/subagents) and read their own Check at safe boundaries. A permanently hung tool can prevent all in-chat recovery. Inspect the log and use normal supervised controls if needed. If policy forbids this access, omit the switch and disable any previous Pulse installation as below.
 
 ## 5. Skills only and project scope
 
@@ -110,6 +132,6 @@ Run the same verifier as in section 1 with the same options. For project duplica
 
 After pulling an approved update or extracting a fresh copy, rerun section 1. Missing skills are added. Changed folders are backed up under `~/.copilot/skills-backup/<timestamp>/` before replacement. Current skills and unrelated folders are left alone. Pulse files are compared individually and backed up under the same timestamp. The switch is personal only. `-Check` reports pending changes with exit 1. `-DryRun` previews without writing. Skills also support `-Target`, `-Only` and `-Exclude`. See script help for other options.
 
-To disable Pulse, move only its JSON out of the hooks directory, finish existing tasks and start a fresh session. Stop any remaining workers as described in section 4. Move the two Pulse scripts and the modular Pulse instruction out of the scanned folders. Restore any previous same-name files from backup. Retain or remove the Pulse data according to company policy. The slash skill can stay installed independently.
+To disable Pulse, move only its JSON out of the hooks directory, finish existing tasks and start a fresh session. Stop any remaining workers as described in section 4. Move the three Pulse scripts and the modular Pulse instruction out of the scanned folders. Restore any previous same-name files from backup. Retain or remove the Pulse data according to company policy. The slash skill can stay installed independently.
 
 [Hook documentation](https://code.visualstudio.com/docs/agent-customization/hooks) · [Hook schema](https://docs.github.com/en/copilot/reference/hooks-reference) · [Instruction paths](https://code.visualstudio.com/docs/agents/reference/custom-instructions-reference) · [Skill paths](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference) · [Changes and developer tests](copilot/progress-pulse/CHANGELOG.md)
