@@ -151,6 +151,10 @@ For commander-loop, the same watcher checks registered orders every ten minutes.
 
 *Reading the diagram: pull this repo on the company computer (VS Code Copilot only — no Muse, GPT or Claude needed), run `install-skills.ps1 -WithProgressPulse`, and hooks + instructions land in `~/.copilot/` at personal scope. The current session file is `~/.copilot/progress-pulse/<session key>/status.json`. An initial prompt or prompt submission activates the watcher. Windows acceptance on a real company machine is still pending; see [INSTALL_COPILOT.md](INSTALL_COPILOT.md) for setup, limits and the smoke test.*
 
+**Commander Watch** extends the same watcher for commander-loop runs: every 10 minutes it checks each worker's heartbeat, and on suspected stuck (10 min no heartbeat past expected duration, 20 min no real progress, same error twice) it toasts the owner and queues a recovery instruction that reaches the commander via the postToolUse hook on its next tool call. Escalation ladder: WARN (inspect) → ALTERNATIVE (one same-scope alternative method) → RESTART (replacement worker only after the old owner exits, with revised packet + verified checkpoint) → STOP (preserve checkpoint, report). The watcher never kills processes or changes scope; red-tier still needs owner approval. Hard limit: hooks cannot inject into a running tool call, so a fully wedged Copilot session can only be warned about, not revived.
+
+![Commander Watch — 10-minute stuck check](docs/assets/commander-watch.svg)
+
 ---
 
 ## Install & use
