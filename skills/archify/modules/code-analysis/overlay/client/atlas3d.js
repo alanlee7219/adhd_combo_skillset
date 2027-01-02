@@ -1,4 +1,4 @@
-// Atlas 3D: the Atlas payload drawn as a particle tree (from experiments/atlas-3d).
+// Atlas 3D draws the Atlas payload as a particle tree.
 //
 // Everything placed here comes from the Atlas payload (buildAtlas of the same run):
 //   trunk      the module that the most other modules depend on, directly or
@@ -24,9 +24,12 @@
   const ui = JSON.parse(document.getElementById('bauify-analysis').textContent).ui || {};
   const tr = window.__archifyMakeAnalysisTranslator(ui.messages || {});
   const fmt = (n) => Number(n).toLocaleString('en-US');
+  const compareText = (a, b) => a < b ? -1 : a > b ? 1 : 0;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ZH = { file: ' 个文件', module: ' 个模块', function: ' 个函数', line: ' 行', import: ' 条导入', branch: ' 条分枝', thread: ' 条连线', 'more function': ' 个其他函数' };
-  const plural = (n, one, many) => (ui.locale === 'zh-CN' ? fmt(n) + (ZH[one] || ' ' + one) : `${fmt(n)} ${n === 1 ? one : many || `${one}s`}`);
+  const plural = (n, one, many) => {
+    const unit = tr(`unit:${one}`);
+    return unit !== `unit:${one}` ? fmt(n) + unit : `${fmt(n)} ${n === 1 ? one : many || `${one}s`}`;
+  };
   const NAMES = { 'complexity/function': tr('Complex functions'), 'coupling/import-cycle': tr('Import cycles'), 'coupling/cycle': tr('Module cycles'), 'coupling/hub': tr('Hub modules'), 'coupling/concentration': tr('Concentration'), 'coupling/internal-leak': tr('Internal imports'), 'architecture/boundary': tr('Boundary violations'), 'redundancy/duplicate-block': tr('Duplicate code') };
 
   function loadThree() {
@@ -177,7 +180,7 @@
     const weight = (m) => Math.sqrt(locOf[m] + 400) + children[m].reduce((s, c) => s + weight(c), 0);
     // Children share the circle around their parent in proportion to their subtree.
     function place(m, a0, a1) {
-      const kids = children[m].slice().sort((p, q) => weight(q) - weight(p) || (M[p].label < M[q].label ? -1 : 1));
+      const kids = children[m].slice().sort((p, q) => weight(q) - weight(p) || compareText(M[p].label, M[q].label));
       // Interleave large and small so neighbours differ in size.
       const seq = []; while (kids.length) { seq.push(kids.shift()); if (kids.length) seq.push(kids.pop()); }
       const total = seq.reduce((s, c) => s + weight(c), 0) || 1;
@@ -233,7 +236,7 @@
       }
     }
     // Trunk: the core module's files stacked up the trunk, largest at the base.
-    const trunkFiles = filesOf[trunk].slice().sort((a, b) => F[b][2] - F[a][2] || (F[a][0] < F[b][0] ? -1 : 1));
+    const trunkFiles = filesOf[trunk].slice().sort((a, b) => F[b][2] - F[a][2] || compareText(F[a][0], F[b][0]));
     const trunkRadius = (y) => 0.27 - 0.13 * (y / TRUNK_H);
     trunkFiles.forEach((fi, k) => {
       const y = 0.12 + (k + 0.5) / trunkFiles.length * (TRUNK_H - 0.18);
@@ -490,7 +493,7 @@
     });
     const isOpen = (i) => !FD[i].accepted || FD[i].severity === 'error';
     const openOf = M.map((_, m) => findingsOfModule[m].filter(isOpen).length);
-    const ranked = (list) => list.slice().sort((a, b) => (sev[FD[a].severity] - sev[FD[b].severity]) || (FD[b].fn != null ? FN[FD[b].fn][3] : 0) - (FD[a].fn != null ? FN[FD[a].fn][3] : 0) || (FD[a].title < FD[b].title ? -1 : 1));
+    const ranked = (list) => list.slice().sort((a, b) => (sev[FD[a].severity] - sev[FD[b].severity]) || (FD[b].fn != null ? FN[FD[b].fn][3] : 0) - (FD[a].fn != null ? FN[FD[a].fn][3] : 0) || compareText(FD[a].title, FD[b].title));
     const layerName = (r) => (cycles ? (r === 0 ? tr('Level 0 · trunk and ground') : tr('Level {n}', { n: r })) : (r === 0 ? tr('Layer {n} · foundations', { n: layer[trunk] }) : tr('Layer {n}', { n: layer[trunk] + r })));
     const dot = (m) => (m === trunk ? 'var(--a3d-core)' : 'var(--a3d-plain)');
     const tiles = (list) => `<div class="a3d-tiles">${list.map(([v, k]) => `<div><b>${v}</b><span>${esc(k)}</span></div>`).join('')}</div>`;
@@ -548,7 +551,7 @@
       const groups = {}; FD.forEach((f, i) => (groups[f.code] = groups[f.code] || []).push(i));
       const rows = [];
       for (let r = maxRank; r >= 0; r -= 1) {
-        const mods = M.map((_, i) => i).filter((i) => rank[i] === r).sort((a, b) => (b === trunk) - (a === trunk) || openOf[b] - openOf[a] || (M[a].label < M[b].label ? -1 : 1));
+        const mods = M.map((_, i) => i).filter((i) => rank[i] === r).sort((a, b) => (b === trunk) - (a === trunk) || openOf[b] - openOf[a] || compareText(M[a].label, M[b].label));
         if (!mods.length) continue;
         rows.push(`<div class="a3d-layer-row" data-rank="${r}"><div class="t"><span>${esc(layerName(r))}</span><em>${esc(tr('{n} open', { n: mods.reduce((t, i) => t + openOf[i], 0) }))}</em></div><div class="a3d-chips">${mods.map((i) => `<button type="button" data-module="${i}" class="${i === trunk ? 'core' : ''}"><i class="${openOf[i] ? 'hot' : ''}"></i>${esc(M[i].label)}</button>`).join('')}</div></div>`);
       }
@@ -684,7 +687,44 @@
     }
     resize(); updateCamera(); renderSide(); applyMarks();
     requestAnimationFrame(frame);
-    return { host, select, state, consistent, counts: { files: drawnFiles, functions: drawnFns, branchDeps, threadDeps, insideDeps }, trunk: M[trunk].label, refresh: () => { resize(); dirty = true; } };
+    function functionIdentity(index) {
+      const fn = FN[index];
+      if (!fn) return null;
+      return { file: F[fn[0]][0], name: fn[1], line: fn[2], digest: fn[8], stableName: fn[9] === true, unique: !!fn[8] && FN.filter(candidate => candidate[0] === fn[0] && candidate[1] === fn[1] && candidate[8] === fn[8]).length === 1 };
+    }
+    function matchingFunction(saved) {
+      if (!saved || !saved.stableName || !saved.unique || !saved.digest) return [];
+      return FN.map((fn, i) => F[fn[0]][0] === saved.file && fn[9] === true && fn[1] === saved.name && fn[8] === saved.digest ? i : -1).filter(i => i !== -1);
+    }
+    function saveSelection() {
+      if (state.fn !== -1) return { type: 'function', ...functionIdentity(state.fn) };
+      if (state.finding !== -1) { const finding = FD[state.finding]; return { type: 'finding', id: finding.id, ...(finding.kind === 'function' ? { function: functionIdentity(finding.fn) } : {}) }; }
+      if (state.file !== -1) return { type: 'file', path: F[state.file][0] };
+      if (state.module !== -1) { const m = M[state.module]; return { type: 'module', path: m.path, rootFile: m.path || m.rootGroup ? null : F.find(f => f[1] === state.module)?.[0] }; }
+      return null;
+    }
+    function restoreSelection(saved) {
+      if (!saved) return false;
+      let indexes = [];
+      if (saved.type === 'function') {
+        // A generated name can be reassigned to a new function. Without
+        // independent owner provenance it is safer to report it unavailable.
+        indexes = matchingFunction(saved);
+      }
+      if (saved.type === 'finding') {
+        indexes = FD.map((f, i) => f.id === saved.id ? i : -1).filter(i => i !== -1);
+        if (indexes.length === 1 && FD[indexes[0]].kind === 'function') {
+          const matches = matchingFunction(saved.function);
+          if (matches.length !== 1 || matches[0] !== FD[indexes[0]].fn) return true;
+        }
+      }
+      if (saved.type === 'file') indexes = F.map((f, i) => f[0] === saved.path ? i : -1).filter(i => i !== -1);
+      if (saved.type === 'module') indexes = M.map((m, i) => m.path === saved.path && (m.path || (m.rootGroup ? null : F.find(f => f[1] === i)?.[0]) === saved.rootFile) ? i : -1).filter(i => i !== -1);
+      if (indexes.length !== 1) return true;
+      select({ type: saved.type, index: indexes[0] });
+      return false;
+    }
+    return { host, select, state, saveSelection, restoreSelection, consistent, counts: { files: drawnFiles, functions: drawnFns, branchDeps, threadDeps, insideDeps }, trunk: M[trunk].label, refresh: () => { resize(); dirty = true; } };
   }
 
   window.__archifyAtlas3d = { mount, get view() { return mounted; } };
