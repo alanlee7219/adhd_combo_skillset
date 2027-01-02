@@ -110,6 +110,8 @@ if ($WithProgressPulse) {
     if ($item.Change) { Bad "Pulse missing or different: $($item.Relative)" }
     else { Ok "Pulse $($item.Relative)" }
   }
+  $guide = 'commander-loop/commander-watch.md'
+  if (!(Test-Path -LiteralPath (Join-Path $Target $guide) -PathType Leaf)) { Bad "Missing $guide" }
   Write-Host 'File checks only. Confirm hook events, status access and notifications in VS Code.'
 }
 $dups = @()

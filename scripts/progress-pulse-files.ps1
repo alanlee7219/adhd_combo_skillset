@@ -12,8 +12,8 @@ function Get-PulsePlan([string]$SourceRoot) {
     $entry = Join-Path $homeDir 'hooks/progress-pulse.ps1'
     if ($entry -match '[\x00-\x1f"\u2018-\u201b]') { throw 'Unsupported hook path' }
     $utf8 = [Text.UTF8Encoding]::new($false,$true)
-    # Write JSON last. Do not register commands until both scripts exist.
-    foreach ($name in @('progress-format.ps1','progress-pulse.ps1','progress-pulse.instructions.md','progress-pulse.json')) {
+    # Write JSON last. Do not register commands until all scripts exist.
+    foreach ($name in @('progress-format.ps1','commander-watch.ps1','progress-pulse.ps1','progress-pulse.instructions.md','progress-pulse.json')) {
         $sub = if ($name.EndsWith('.md')) { 'instructions' } else { 'hooks' }
         $folder = Join-Path $homeDir $sub
         $dest = Join-Path $folder $name
@@ -29,9 +29,9 @@ function Get-PulsePlan([string]$SourceRoot) {
             # Single-quoted PowerShell literal inside a JSON string.
             $json = $template.Replace('__PULSE_SCRIPT__',$entry.Replace("'","''").Replace('\','\\'))
             $config = ConvertFrom-Json -InputObject $json -ErrorAction Stop
-            foreach ($event in @('sessionStart','userPromptSubmitted','agentStop','sessionEnd')) {
+            foreach ($event in @('sessionStart','userPromptSubmitted','agentStop','sessionEnd','postToolUse')) {
                 $cmd = $config.hooks.$event
-                if ($cmd.Count -ne 1 -or $cmd[0].type -ne 'command' -or
+                if ($cmd.Count -ne 1 -or $cmd[0].timeoutSec -ne 15 -or $cmd[0].type -ne 'command' -or
                     $cmd[0].powershell -cne ("& '" + $entry.Replace("'","''") + "' -Event " + $event)) {
                     throw "Invalid command template for $event"
                 }

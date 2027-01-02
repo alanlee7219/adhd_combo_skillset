@@ -28,6 +28,13 @@
         "powershell": "& '__PULSE_SCRIPT__' -Event sessionEnd",
         "timeoutSec": 15
       }
+    ],
+    "postToolUse": [
+      {
+        "type": "command",
+        "powershell": "& '__PULSE_SCRIPT__' -Event postToolUse",
+        "timeoutSec": 15
+      }
     ]
   }
 }

@@ -1,5 +1,11 @@
 # Progress Pulse integration
 
+## 2027-01-02 · Commander-loop checks
+
+- Extended the existing personal switch and watcher with ten-minute scans. Added one helper, a root postToolUse context hook, packet instructions, slot and turn fencing, and the Windows smoke test. No new service.
+- The worker protocol distinguishes heartbeat, verified progress, expected quiet work, live registered processes, repeated errors and authorization stops. The commander controls recovery. No automatic process termination.
+- Rerun install and verify with -WithProgressPulse, then start a fresh chat. Review the new per-tool hook before enabling it.
+
 ## Changes from the standalone prototype
 
 - The offline PowerShell installer and verifier accept `-WithProgressPulse` at personal scope. Both resolve the same absolute, quoted command from the checked-in JSON template. Preview, check, backups and file verification include the optional files. The JSON activates last. Existing defaults remain skills only.
@@ -17,6 +23,7 @@
 From the repository root, using PowerShell for the first command. The optional developer integration tests require Python 3.9+ and pwsh on Linux. Neither is needed on the company computer.
 
 ```text
+pwsh -NoProfile -File tests/progress-pulse/commander.tests.ps1
 pwsh -NoProfile -File tests/progress-pulse/format.tests.ps1
 python3 tests/progress-pulse/integration.py
 python3 tests/progress-pulse/install.py

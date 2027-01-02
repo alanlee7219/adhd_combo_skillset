@@ -24,7 +24,7 @@
   # Report only, change nothing (exit 1 if anything would change)
   powershell -NoProfile -File scripts\install-skills.ps1 -Check
 .EXAMPLE
-  # Personal scope, including optional Windows Progress Pulse files
+  # Personal scope, including Windows Progress Pulse and commander checkpoints
   powershell -NoProfile -File scripts\install-skills.ps1 -WithProgressPulse
 #>
 param(

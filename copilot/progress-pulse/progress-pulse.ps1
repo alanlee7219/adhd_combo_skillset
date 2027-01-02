@@ -1,5 +1,13 @@
 # Windows PowerShell 5.1. Only trusted local repositories. No network or policy changes.
-param([string]$Event, [string]$Key, [ValidateRange(1,3600)][int]$IntervalSeconds=300)
+param([string]$Event, [string]$Key, [ValidateRange(1,3600)][int]$IntervalSeconds=300,
+    [string]$Turn,
+    [ValidatePattern('^w[0-9]{2}$')][string]$Order,
+    [ValidateRange(1,999999)][int]$Rev,
+    [ValidateSet('Start','Beat','Progress','Error','Confirm','Alternative','Restart','Revise','Done','Hold','Check')][string]$Action,
+    [ValidateRange(1,30)][int]$ExpectedMinutes=10,
+    [ValidateSet('timeout','network','test','tool','auth')][string]$Kind,
+    [ValidateRange(1,999999)][int]$Signature,
+    [ValidateRange(0,2147483647)][int]$ProcessId=0,[switch]$OwnerExited)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $reply = '{}'
@@ -87,6 +95,7 @@ function Watch-Run {
                         $run = $stamp
                         $lastWrite = -1
                         $next = $run.AddSeconds($IntervalSeconds)
+                        $scan = $run.AddSeconds(600)
                         Add-Record $log "START interval=${IntervalSeconds}s pid=$PID"
                     }
                     if ($now -ge $run.AddHours(12) -or $now -lt $run.AddMinutes(-1)) {
@@ -104,6 +113,15 @@ function Watch-Run {
                                 $next = $run.AddSeconds($steps*$IntervalSeconds)
                             }
                         }
+                    }
+                }
+                if (!$finish -and $now -ge $scan) {
+                    $scan = $run.AddSeconds(600*(1+[math]::Floor(($now-$run).TotalSeconds/600)))
+                    try { $notice = Invoke-Scan $ledger $run $now }
+                    catch { $notice = 'Commander ledger unavailable. Check order checkpoints.' }
+                    if ($notice) {
+                        if (!$message) { $message = Read-Summary $status $run $now }
+                        $message.Text = "$notice | " + $message.Text
                     }
                 }
                 if ($message) {
@@ -128,14 +146,17 @@ function Watch-Run {
 }
 try {
     . ([IO.Path]::Combine($PSScriptRoot,'progress-format.ps1'))
+    . ([IO.Path]::Combine($PSScriptRoot,'commander-watch.ps1'))
     Check-Local $base
     $null = [IO.Directory]::CreateDirectory($base)
     if ($Event -in @('manual','manualStop')) {
         $Key='manual'
+    } elseif ($Event -eq 'checkpoint') {
+        if ($Key -cnotmatch '\A[a-f0-9]{24}\z' -or !$Action -or !$Rev -or $Order -cnotmatch '\Aw[0-9]{2}\z') { throw 'Bad checkpoint' }
     } elseif ($Event -eq 'watch') {
         if ($Key -cnotmatch '\A(manual|[a-f0-9]{24})\z') { throw 'Bad key' }
     } else {
-        if ($Event -notin @('sessionStart','userPromptSubmitted','agentStop','sessionEnd')) { throw 'Bad event' }
+        if ($Event -notin @('sessionStart','userPromptSubmitted','agentStop','sessionEnd','postToolUse')) { throw 'Bad event' }
         $raw = [Console]::In.ReadToEnd()
         if ($raw.TrimStart() -notmatch '^\{') { throw 'Missing object' }
         $payload = ConvertFrom-Json -InputObject $raw
@@ -148,6 +169,11 @@ try {
     }
     $dir = [IO.Path]::Combine($base,$Key)
     Check-Local $dir
+    $ledger = [IO.Path]::Combine($dir,'commander.json')
+    if ($Event -eq 'postToolUse' -and ($payload.agentId -or $payload.agent_id -or ![IO.File]::Exists($ledger))) {
+        [Console]::Out.WriteLine('{}')
+        return
+    }
     $null = [IO.Directory]::CreateDirectory($dir)
     $gateFile = [IO.Path]::Combine($dir,'control.lock')
     $lockFile = [IO.Path]::Combine($dir,'watcher.lock')
@@ -156,9 +182,24 @@ try {
     $log = [IO.Path]::Combine($dir,'updates.log')
     if ($Event -eq 'watch') {
         Watch-Run
+    } elseif ($Event -in 'checkpoint','postToolUse') {
+        $gate = Get-Gate
+        try {
+            $run = Get-Run
+            if ($Event -eq 'checkpoint') {
+                if (!$run -or ($Action -ne 'Start' -and $Turn -cne ('r'+$run.UtcDateTime.Ticks))) { throw 'Inactive or stale turn' }
+                $orders = @(Read-Orders $ledger $run)
+                Update-Order $orders ([datetimeoffset]::UtcNow.ToUnixTimeSeconds())
+                return
+            }
+            if ($run) {
+                $advice = Get-PendingAdvice $ledger $run
+                if ($advice) { $reply = ConvertTo-Json -Compress -InputObject @{additionalContext=$advice} }
+            }
+        } finally { $gate.Dispose() }
     } else {
         if ($Event -eq 'sessionStart') {
-            $reply = ConvertTo-Json -Compress -InputObject @{additionalContext="Progress Pulse session file: ~/.copilot/progress-pulse/$Key/status.json. If edits here are allowed, use only this file for short non-sensitive progress checkpoints during multi-step work. Follow progress-pulse.instructions.md. If unavailable, say so. Never use another session's file."}
+            $reply = ConvertTo-Json -Compress -InputObject @{additionalContext="Progress Pulse session file: ~/.copilot/progress-pulse/$Key/status.json. If edits here are allowed, use this file for short non-sensitive progress checkpoints during multi-step work. Follow progress-pulse.instructions.md. For commander-loop only, use commander-watch.md and the installed Pulse checkpoint helper with key $Key. If unavailable, say so. Never use another session's file."}
         }
         $gate = Get-Gate
         try {
@@ -186,6 +227,7 @@ try {
         Check-Local $base
         Add-Record $err "$Event failed at line $($_.InvocationInfo.ScriptLineNumber) $($_.Exception.GetType().Name)"
     } catch {}
+    if ($Event -eq 'checkpoint') { [Console]::Error.WriteLine('Pulse checkpoint rejected. Check active turn, order revision, permissions and hook-errors.log.'); exit 1 }
     if ($Event -in @('manual','manualStop','watch')) { exit 1 }
 }
 if ($Event -ne 'watch') { [Console]::Out.WriteLine($reply) }

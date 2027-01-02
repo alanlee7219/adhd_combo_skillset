@@ -8,3 +8,4 @@ Fill first. One parent budget. Check deltas at yields, each done_when and before
 - Named worker/verifier/commander where used, effort, availability, data date, fallback, quota/time, proof of actual model. For machine-only roles record command instead to avoid needless calls.
 - done_when → observable proof per item. Stops, out of scope, approval evidence. Every prohibition gets an exit. STOP with exact failure rather than bypassing a gate.
 - Series only — cite prior landed patterns, carry forward traps, stop before next PR.
+- Windows Pulse only — slot, turn token, revision, owner, expected quiet minutes, hard deadline, progress proof, checkpoint and next action, error signature, attempts left. Include worker checkpoint commands from `commander-watch.md`.
