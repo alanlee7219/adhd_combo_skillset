@@ -141,6 +141,14 @@ For work too big for one sitting: a long task runs as a loop with a dispatcher, 
 
 Peer findings between parallel investigators are **off by default (budget 0)** and only open for a named coupled unknown that could repeat costly work. Invoke with `/commander-loop <task>` or just say "use commander-loop"; it is trigger-only, never always-on, so quick questions pay nothing.
 
+### 7. Copilot Progress Pulse — five-minute progress updates (Windows, opt-in)
+
+Separate from commander-loop: an infrastructure layer for **every** VS Code Copilot session, not one workflow. Copilot hooks have no timer event, so an external PowerShell watcher reads the session status file Copilot maintains and posts a Windows toast (done / pending / current / ETA) every five minutes of active work, plus a local log. `/progress` gives an immediate in-chat summary with or without hooks.
+
+![Copilot Progress Pulse — design](docs/assets/copilot-progress-pulse.svg)
+
+*Reading the diagram: pull this repo on the company computer (VS Code Copilot only — no Muse, GPT or Claude needed), run `install-skills.ps1 -WithProgressPulse`, and hooks + instructions land in `~/.copilot/` at personal scope. Each session, Copilot keeps `.copilot-progress/status.json` current at milestones; the watcher — started by the sessionStart hook — reads it on an OS timer and notifies. Short Q&A writes no status file, so no noise. Windows acceptance on a real company machine is still pending; see [INSTALL_COPILOT.md](INSTALL_COPILOT.md) for setup, limits and the smoke test.*
+
 ---
 
 ## Install & use
